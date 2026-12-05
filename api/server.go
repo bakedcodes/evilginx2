@@ -2,7 +2,10 @@ package api
 
 import (
 	"context"
+	"encoding/csv"
+	"io"
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -37,6 +40,37 @@ func NewServer(addr, usersPath string) (*Server, error) {
 	mux.HandleFunc("GET /api/metrics", server.requireAuth(server.getMetrics))
 	mux.HandleFunc("POST /api/metrics/research-event", server.requireAuth(server.recordResearchEvent))
 	mux.HandleFunc("GET /api/audit", server.requireAuth(server.getAudit))
+
+	// ============ Dashboard ============
+	mux.HandleFunc("GET /api/dashboard/stats", server.requireAuth(server.getDashboardStats))
+	mux.HandleFunc("GET /api/dashboard/timeseries", server.requireAuth(server.getDashboardTimeseries))
+	mux.HandleFunc("GET /api/dashboard/phishlets", server.requireAuth(server.getDashboardPhishlets))
+
+	// ============ Phishlet Management ============
+	mux.HandleFunc("GET /api/phishlets", server.requireAuth(server.getPhishlets))
+	mux.HandleFunc("POST /api/phishlets", server.requireAuth(server.createPhishlet))
+	mux.HandleFunc("PUT /api/phishlets/{id}", server.requireAuth(server.updatePhishlet))
+	mux.HandleFunc("DELETE /api/phishlets/{id}", server.requireAuth(server.deletePhishlet))
+	mux.HandleFunc("PATCH /api/phishlets/{id}/hidden", server.requireAuth(server.togglePhishletHidden))
+
+	// ============ Lure Management ============
+	mux.HandleFunc("GET /api/lures", server.requireAuth(server.getLures))
+	mux.HandleFunc("POST /api/lures", server.requireAuth(server.createLure))
+	mux.HandleFunc("DELETE /api/lures/{id}", server.requireAuth(server.deleteLure))
+
+	// ============ Campaign Management ============
+	mux.HandleFunc("GET /api/campaigns", server.requireAuth(server.getCampaigns))
+	mux.HandleFunc("POST /api/campaigns", server.requireAuth(server.createCampaign))
+
+	// ============ Session Records ============
+	mux.HandleFunc("GET /api/sessions", server.requireAuth(server.getSessions))
+	mux.HandleFunc("GET /api/sessions/{id}", server.requireAuth(server.getSessionDetail))
+	mux.HandleFunc("GET /api/sessions/export", server.requireAuth(server.exportSessions))
+
+	// ============ Configuration ============
+	mux.HandleFunc("GET /api/config/network", server.requireAuth(server.getNetworkConfig))
+	mux.HandleFunc("GET /api/config/general", server.requireAuth(server.getGeneralConfig))
+	mux.HandleFunc("POST /api/config", server.requireAuth(server.updateConfig))
 
 	mux.Handle("/", http.FileServer(http.Dir("./web")))
 
@@ -281,4 +315,306 @@ func (s *Server) getAudit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, s.store.GetAudit())
+}
+
+// ============ Dashboard Handlers ============
+
+func (s *Server) getDashboardStats(w http.ResponseWriter, r *http.Request) {
+	data := s.store.GetDashboardData()
+	writeJSON(w, http.StatusOK, data.Stats)
+}
+
+func (s *Server) getDashboardTimeseries(w http.ResponseWriter, r *http.Request) {
+	data := s.store.GetDashboardData()
+	writeJSON(w, http.StatusOK, data.Timeseries)
+}
+
+func (s *Server) getDashboardPhishlets(w http.ResponseWriter, r *http.Request) {
+	data := s.store.GetDashboardData()
+	writeJSON(w, http.StatusOK, data.PhishletStats)
+}
+
+// ============ Phishlet Handlers ============
+
+func (s *Server) getPhishlets(w http.ResponseWriter, r *http.Request) {
+	phishlets := s.store.GetPhishlets()
+	writeJSON(w, http.StatusOK, phishlets)
+}
+
+func (s *Server) createPhishlet(w http.ResponseWriter, r *http.Request) {
+	var req CreatePhishletRequest
+	if err := readJSON(w, r, &req); err != nil {
+		return
+	}
+
+	if req.Name == "" || req.Hostname == "" {
+		writeError(w, http.StatusBadRequest, "missing_fields")
+		return
+	}
+
+	p, err := s.store.CreatePhishlet(req.Name, req.Hostname)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	s.store.RecordAudit(sessionFromContext(r.Context()).Username, "phishlet_created", p.Name)
+
+	writeJSON(w, http.StatusCreated, p)
+}
+
+func (s *Server) updatePhishlet(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id == "" {
+		writeError(w, http.StatusBadRequest, "missing_id")
+		return
+	}
+
+	var req struct {
+		Name     string `json:"name"`
+		Hostname string `json:"hostname"`
+		Status   string `json:"status"`
+		Hidden   bool   `json:"hidden"`
+	}
+
+	if err := readJSON(w, r, &req); err != nil {
+		return
+	}
+
+	if err := s.store.UpdatePhishlet(id, req.Name, req.Hostname, req.Status, req.Hidden); err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+
+	s.store.RecordAudit(sessionFromContext(r.Context()).Username, "phishlet_updated", id)
+
+	writeJSON(w, http.StatusOK, map[string]string{"status": "updated"})
+}
+
+func (s *Server) deletePhishlet(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id == "" {
+		writeError(w, http.StatusBadRequest, "missing_id")
+		return
+	}
+
+	if err := s.store.DeletePhishlet(id); err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+
+	s.store.RecordAudit(sessionFromContext(r.Context()).Username, "phishlet_deleted", id)
+
+	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+}
+
+func (s *Server) togglePhishletHidden(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id == "" {
+		writeError(w, http.StatusBadRequest, "missing_id")
+		return
+	}
+
+	var req struct {
+		Hidden bool `json:"hidden"`
+	}
+
+	if err := readJSON(w, r, &req); err != nil {
+		return
+	}
+
+	if err := s.store.TogglePhishletHidden(id, req.Hidden); err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+
+	action := "phishlet_shown"
+	if req.Hidden {
+		action = "phishlet_hidden"
+	}
+	s.store.RecordAudit(sessionFromContext(r.Context()).Username, action, id)
+
+	writeJSON(w, http.StatusOK, map[string]string{"status": "updated"})
+}
+
+// ============ Lure Handlers ============
+
+func (s *Server) getLures(w http.ResponseWriter, r *http.Request) {
+	lures := s.store.GetLures()
+	writeJSON(w, http.StatusOK, lures)
+}
+
+func (s *Server) createLure(w http.ResponseWriter, r *http.Request) {
+	var req CreateLureRequest
+	if err := readJSON(w, r, &req); err != nil {
+		return
+	}
+
+	if req.PhishletID == "" || req.Path == "" {
+		writeError(w, http.StatusBadRequest, "missing_fields")
+		return
+	}
+
+	l, err := s.store.CreateLure(req.PhishletID, req.Path, req.Hostname, req.RedirectURL)
+	if err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+
+	s.store.RecordAudit(sessionFromContext(r.Context()).Username, "lure_created", l.ID)
+
+	writeJSON(w, http.StatusCreated, l)
+}
+
+func (s *Server) deleteLure(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id == "" {
+		writeError(w, http.StatusBadRequest, "missing_id")
+		return
+	}
+
+	if err := s.store.DeleteLure(id); err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+
+	s.store.RecordAudit(sessionFromContext(r.Context()).Username, "lure_deleted", id)
+
+	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+}
+
+// ============ Campaign Handlers ============
+
+func (s *Server) getCampaigns(w http.ResponseWriter, r *http.Request) {
+	campaigns := s.store.GetCampaigns()
+	writeJSON(w, http.StatusOK, campaigns)
+}
+
+func (s *Server) createCampaign(w http.ResponseWriter, r *http.Request) {
+	var req CreateCampaignRequest
+	if err := readJSON(w, r, &req); err != nil {
+		return
+	}
+
+	if req.Name == "" || req.Status == "" || req.URL == "" {
+		writeError(w, http.StatusBadRequest, "missing_fields")
+		return
+	}
+
+	c, err := s.store.CreateCampaign(req.Name, req.Status, req.URL)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	s.store.RecordAudit(sessionFromContext(r.Context()).Username, "campaign_created", c.Name)
+
+	writeJSON(w, http.StatusCreated, c)
+}
+
+// ============ Session Record Handlers ============
+
+func (s *Server) getSessions(w http.ResponseWriter, r *http.Request) {
+	search := r.URL.Query().Get("search")
+	phishletFilter := r.URL.Query().Get("phishlet")
+
+	limit := 50
+	offset := 0
+	if l := r.URL.Query().Get("limit"); l != "" {
+		if n, err := strconv.Atoi(l); err == nil && n > 0 {
+			limit = n
+		}
+	}
+	if o := r.URL.Query().Get("offset"); o != "" {
+		if n, err := strconv.Atoi(o); err == nil && n >= 0 {
+			offset = n
+		}
+	}
+
+	response := s.store.GetSessionRecords(search, phishletFilter, limit, offset)
+
+	// update displayed record count in dashboard
+	s.store.SetDisplayedRecord(response.Displayed)
+
+	writeJSON(w, http.StatusOK, response)
+}
+
+func (s *Server) getSessionDetail(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id == "" {
+		writeError(w, http.StatusBadRequest, "missing_id")
+		return
+	}
+
+	detail, found := s.store.GetSessionRecordDetail(id)
+	if !found {
+		writeError(w, http.StatusNotFound, "session_not_found")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, detail)
+}
+
+func (s *Server) exportSessions(w http.ResponseWriter, r *http.Request) {
+	format := r.URL.Query().Get("format")
+	if format != "csv" && format != "json" {
+		format = "json"
+	}
+
+	data, err := s.store.ExportSessions(format)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "export_failed")
+		return
+	}
+
+	if format == "csv" {
+		w.Header().Set("Content-Type", "text/csv")
+		w.Header().Set("Content-Disposition", `attachment; filename="sessions.csv"`)
+	} else {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Disposition", `attachment; filename="sessions.json"`)
+	}
+
+	w.Write(data)
+}
+
+// ============ Configuration Handlers ============
+
+func (s *Server) getNetworkConfig(w http.ResponseWriter, r *http.Request) {
+	cfg := s.store.GetNetworkConfig()
+	writeJSON(w, http.StatusOK, cfg)
+}
+
+func (s *Server) getGeneralConfig(w http.ResponseWriter, r *http.Request) {
+	cfg := s.store.GetGeneralConfig()
+	writeJSON(w, http.StatusOK, cfg)
+}
+
+func (s *Server) updateConfig(w http.ResponseWriter, r *http.Request) {
+	var req ConfigUpdateRequest
+	if err := readJSON(w, r, &req); err != nil {
+		return
+	}
+
+	if err := s.store.UpdateConfig(req); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	s.store.RecordAudit(sessionFromContext(r.Context()).Username, "config_updated", "")
+
+	writeJSON(w, http.StatusOK, map[string]string{"status": "saved"})
+}
+
+// ============ Helper for CSV export ============
+
+func writeCSV(w io.Writer, records [][]string) error {
+	writer := csv.NewWriter(w)
+	defer writer.Flush()
+	for _, row := range records {
+		if err := writer.Write(row); err != nil {
+			return err
+		}
+	}
+	return nil
 }
