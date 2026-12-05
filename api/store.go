@@ -6,9 +6,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -63,6 +66,156 @@ type Metrics struct {
 	LastEventAt         time.Time `json:"last_event_at,omitempty"`
 }
 
+// ============ Dashboard Statistics ============
+
+type DashboardStats struct {
+	TotalVisits      int `json:"total_visits"`
+	ValidLogins      int `json:"valid_logins"`
+	InvalidLogins    int `json:"invalid_logins"`
+	TotalSessions    int `json:"total_sessions"`
+	UniquePhishlets  int `json:"unique_phishlets"`
+}
+
+type SessionTimeseriesPoint struct {
+	Date  string `json:"date"`
+	Count int    `json:"count"`
+}
+
+type PhishletStat struct {
+	Name     string `json:"name"`
+	Hostname string `json:"hostname"`
+	Visits   int    `json:"visits"`
+	Logins   int    `json:"logins"`
+	Sessions int    `json:"sessions"`
+}
+
+type DashboardData struct {
+	Stats           DashboardStats        `json:"stats"`
+	Timeseries      []SessionTimeseriesPoint `json:"timeseries"`
+	PhishletStats   []PhishletStat        `json:"phishlet_stats"`
+	DisplayedRecord int                   `json:"displayed_record_count"`
+}
+
+// ============ Phishlet Management ============
+
+type Phishlet struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Hostname  string    `json:"hostname"`
+	Status    string    `json:"status"` // enabled, disabled
+	Hidden    bool      `json:"hidden"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type CreatePhishletRequest struct {
+	Name     string `json:"name"`
+	Hostname string `json:"hostname"`
+}
+
+// ============ Lure Management ============
+
+type Lure struct {
+	ID         string    `json:"id"`
+	PhishletID string    `json:"phishlet_id"`
+	Path       string    `json:"path"`
+	Hostname   string    `json:"hostname"`
+	RedirectURL string   `json:"redirect_url"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+type CreateLureRequest struct {
+	PhishletID string `json:"phishlet_id"`
+	Path       string `json:"path"`
+	Hostname   string `json:"hostname"`
+	RedirectURL string `json:"redirect_url"`
+}
+
+// ============ Campaign Management ============
+
+type Campaign struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Status    string    `json:"status"`
+	URL       string    `json:"url"`
+	CreatedAt time.Time `json:"created_at"`
+	Stats     CampaignStats `json:"stats"`
+}
+
+type CampaignStats struct {
+	Visits   int `json:"visits"`
+	Logins   int `json:"logins"`
+	Sessions int `json:"sessions"`
+}
+
+type CreateCampaignRequest struct {
+	Name   string `json:"name"`
+	Status string `json:"status"`
+	URL    string `json:"url"`
+}
+
+// ============ Session / Visitor Records ============
+
+type SessionRecord struct {
+	ID             string            `json:"id"`
+	PhishletID     string            `json:"phishlet_id"`
+	SessionID      string            `json:"session_id"`
+	Username       string            `json:"username"`
+	LoginURL       string            `json:"login_url"`
+	AuthStatus     string            `json:"auth_status"` // valid, invalid
+	UserAgent      string            `json:"user_agent"`
+	RemoteIP       string            `json:"remote_ip"`
+	CreatedAt      time.Time         `json:"created_at"`
+	UpdatedAt      time.Time         `json:"updated_at"`
+	Metadata       map[string]string `json:"metadata"`
+}
+
+type SessionRecordDetail struct {
+	ID             string            `json:"id"`
+	PhishletID     string            `json:"phishlet_id"`
+	SessionID      string            `json:"session_id"`
+	Username       string            `json:"username"`
+	Password       string            `json:"password,omitempty"`
+	LoginURL       string            `json:"login_url"`
+	AuthStatus     string            `json:"auth_status"`
+	UserAgent      string            `json:"user_agent"`
+	RemoteIP       string            `json:"remote_ip"`
+	CreatedAt      time.Time         `json:"created_at"`
+	UpdatedAt      time.Time         `json:"updated_at"`
+	Metadata       map[string]string `json:"metadata"`
+	CookieTokens   map[string]string `json:"cookie_tokens,omitempty"`
+	BodyTokens     map[string]string `json:"body_tokens,omitempty"`
+	HttpTokens     map[string]string `json:"http_tokens,omitempty"`
+}
+
+type SessionListResponse struct {
+	Records      []SessionRecord `json:"records"`
+	Total        int             `json:"total"`
+	Displayed    int             `json:"displayed"`
+}
+
+// ============ Configuration ============
+
+type NetworkConfig struct {
+	ExternalIP string `json:"external_ip"`
+	BindIP     string `json:"bind_ip"`
+	HTTPSPort  int    `json:"https_port"`
+	HTTPPort   int    `json:"http_port"`
+	DNSPort    int    `json:"dns_port"`
+}
+
+type GeneralConfig struct {
+	WebsiteURL string `json:"website_url"`
+	AutoCert   bool   `json:"auto_cert"`
+	BaseDomain string `json:"base_domain"`
+}
+
+type ConfigUpdateRequest struct {
+	Network *NetworkConfig `json:"network,omitempty"`
+	General *GeneralConfig `json:"general,omitempty"`
+}
+
+// ============ Store Extension ============
+
 type Store struct {
 	mu         sync.RWMutex
 	usersPath  string
@@ -71,6 +224,21 @@ type Store struct {
 	loginTries map[string][]time.Time
 	audit      []AuditEvent
 	metrics    Metrics
+
+	// Dashboard / management state
+	dashboardStats   DashboardStats
+	sessionTimeseries []SessionTimeseriesPoint
+	phishletStats    []PhishletStat
+	displayedRecord  int
+
+	phishlets   map[string]*Phishlet
+	lures       map[string]*Lure
+	campaigns   map[string]*Campaign
+	sessionRecords []SessionRecord
+
+	networkConfig  *NetworkConfig
+	generalConfig  *GeneralConfig
+	configPath     string
 }
 
 func NewStore(usersPath string) (*Store, error) {
@@ -79,10 +247,30 @@ func NewStore(usersPath string) (*Store, error) {
 		users:      make(map[string]*User),
 		sessions:   make(map[string]*Session),
 		loginTries: make(map[string][]time.Time),
+		phishlets:  make(map[string]*Phishlet),
+		lures:      make(map[string]*Lure),
+		campaigns:  make(map[string]*Campaign),
+		networkConfig: &NetworkConfig{
+			ExternalIP: "",
+			BindIP:     "0.0.0.0",
+			HTTPSPort:  443,
+			HTTPPort:   80,
+			DNSPort:    53,
+		},
+		generalConfig: &GeneralConfig{
+			WebsiteURL: "",
+			AutoCert:   true,
+			BaseDomain: "",
+		},
+		configPath:     filepath.Join(filepath.Dir(usersPath), "config.json"),
 	}
 
 	if err := store.loadUsers(); err != nil {
 		return nil, err
+	}
+
+	if err := store.loadConfig(); err != nil {
+		// config file may not exist yet; defaults are fine
 	}
 
 	return store, nil
@@ -127,6 +315,63 @@ func (s *Store) saveUsers() error {
 
 	return os.Rename(tempPath, s.usersPath)
 }
+
+func (s *Store) loadConfig() error {
+	data, err := os.ReadFile(s.configPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	var cfg struct {
+		Network  *NetworkConfig  `json:"network"`
+		General  *GeneralConfig  `json:"general"`
+	}
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if cfg.Network != nil {
+		s.networkConfig = cfg.Network
+	}
+	if cfg.General != nil {
+		s.generalConfig = cfg.General
+	}
+	return nil
+}
+
+func (s *Store) saveConfig() error {
+	s.mu.RLock()
+	network := s.networkConfig
+	general := s.generalConfig
+	s.mu.RUnlock()
+
+	data, err := json.MarshalIndent(map[string]any{
+		"network": network,
+		"general": general,
+	}, "", "  ")
+	if err != nil {
+		return err
+	}
+
+	if err := os.MkdirAll(filepath.Dir(s.configPath), 0700); err != nil {
+		return err
+	}
+
+	tempPath := s.configPath + ".tmp"
+	if err := os.WriteFile(tempPath, data, 0600); err != nil {
+		return err
+	}
+
+	return os.Rename(tempPath, s.configPath)
+}
+
+// ============ Existing methods (unchanged) ============
 
 func (s *Store) HasUsers() bool {
 	s.mu.RLock()
@@ -350,11 +595,429 @@ func (s *Store) GetMetrics() Metrics {
 	return s.metrics
 }
 
+// ============ Dashboard Methods ============
+
+func (s *Store) GetDashboardData() DashboardData {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return DashboardData{
+		Stats:           s.dashboardStats,
+		Timeseries:      s.sessionTimeseries,
+		PhishletStats:   s.phishletStats,
+		DisplayedRecord: s.displayedRecord,
+	}
+}
+
+func (s *Store) RecordVisit(phishletID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.dashboardStats.TotalVisits++
+	// update phishlet stat
+	for _, ps := range s.phishletStats {
+		if ps.Name == phishletID {
+			ps.Visits++
+			break
+		}
+	}
+	// add timeseries point for today
+	today := time.Now().UTC().Format("2006-01-02")
+	found := false
+	for i := range s.sessionTimeseries {
+		if s.sessionTimeseries[i].Date == today {
+			s.sessionTimeseries[i].Count++
+			found = true
+			break
+		}
+	}
+	if !found {
+		s.sessionTimeseries = append(s.sessionTimeseries, SessionTimeseriesPoint{Date: today, Count: 1})
+	}
+}
+
+func (s *Store) RecordLogin(phishletID string, valid bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if valid {
+		s.dashboardStats.ValidLogins++
+	} else {
+		s.dashboardStats.InvalidLogins++
+	}
+
+	for i, ps := range s.phishletStats {
+		if ps.Name == phishletID {
+			if valid {
+				ps.Logins++
+			}
+			s.phishletStats[i] = ps
+			break
+		}
+	}
+}
+
+func (s *Store) RecordSession(phishletID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.dashboardStats.TotalSessions++
+
+	for i, ps := range s.phishletStats {
+		if ps.Name == phishletID {
+			ps.Sessions++
+			s.phishletStats[i] = ps
+			break
+		}
+	}
+}
+
+func (s *Store) SetDashboardStats(stats DashboardStats) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.dashboardStats = stats
+}
+
+func (s *Store) SetPhishletStats(stats []PhishletStat) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.phishletStats = stats
+	// count unique
+	s.dashboardStats.UniquePhishlets = len(stats)
+}
+
+func (s *Store) SetTimeseries(points []SessionTimeseriesPoint) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sessionTimeseries = points
+}
+
+func (s *Store) SetDisplayedRecord(count int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.displayedRecord = count
+}
+
+// ============ Phishlet Methods ============
+
+func (s *Store) CreatePhishlet(name, hostname string) (*Phishlet, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	id := generateID()
+	p := &Phishlet{
+		ID:        id,
+		Name:      name,
+		Hostname:  hostname,
+		Status:    "enabled",
+		Hidden:    false,
+		CreatedAt: time.Now().UTC(),
+	}
+	s.phishlets[id] = p
+
+	// also add to dashboard stats
+	s.phishletStats = append(s.phishletStats, PhishletStat{
+		Name:     name,
+		Hostname: hostname,
+		Visits:   0,
+		Logins:   0,
+		Sessions: 0,
+	})
+	s.dashboardStats.UniquePhishlets = len(s.phishletStats)
+
+	return p, nil
+}
+
+func (s *Store) GetPhishlets() []*Phishlet {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	result := make([]*Phishlet, 0, len(s.phishlets))
+	for _, p := range s.phishlets {
+		result = append(result, p)
+	}
+	sort.Slice(result, func(i, j int) bool {
+		return result[i].CreatedAt.Before(result[j].CreatedAt)
+	})
+	return result
+}
+
+func (s *Store) GetVisiblePhishlets() []*Phishlet {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	result := make([]*Phishlet, 0)
+	for _, p := range s.phishlets {
+		if !p.Hidden {
+			result = append(result, p)
+		}
+	}
+	sort.Slice(result, func(i, j int) bool {
+		return result[i].CreatedAt.Before(result[j].CreatedAt)
+	})
+	return result
+}
+
+func (s *Store) UpdatePhishlet(id, name, hostname, status string, hidden bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	p, exists := s.phishlets[id]
+	if !exists {
+		return ErrUserNotFound
+	}
+
+	p.Name = name
+	p.Hostname = hostname
+	p.Status = status
+	p.Hidden = hidden
+	return nil
+}
+
+func (s *Store) DeletePhishlet(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if _, exists := s.phishlets[id]; !exists {
+		return ErrUserNotFound
+	}
+	delete(s.phishlets, id)
+	return nil
+}
+
+func (s *Store) TogglePhishletHidden(id string, hidden bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	p, exists := s.phishlets[id]
+	if !exists {
+		return ErrUserNotFound
+	}
+	p.Hidden = hidden
+	return nil
+}
+
+// ============ Lure Methods ============
+
+func (s *Store) CreateLure(phishletID, path, hostname, redirectURL string) (*Lure, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if _, exists := s.phishlets[phishletID]; !exists {
+		return nil, ErrUserNotFound
+	}
+
+	l := &Lure{
+		ID:          generateID(),
+		PhishletID:  phishletID,
+		Path:        path,
+		Hostname:    hostname,
+		RedirectURL: redirectURL,
+		CreatedAt:   time.Now().UTC(),
+	}
+	s.lures[l.ID] = l
+	return l, nil
+}
+
+func (s *Store) GetLures() []*Lure {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	result := make([]*Lure, 0, len(s.lures))
+	for _, l := range s.lures {
+		result = append(result, l)
+	}
+	sort.Slice(result, func(i, j int) bool {
+		return result[i].CreatedAt.Before(result[j].CreatedAt)
+	})
+	return result
+}
+
+func (s *Store) DeleteLure(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if _, exists := s.lures[id]; !exists {
+		return ErrUserNotFound
+	}
+	delete(s.lures, id)
+	return nil
+}
+
+// ============ Campaign Methods ============
+
+func (s *Store) CreateCampaign(name, status, url string) (*Campaign, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	c := &Campaign{
+		ID:        generateID(),
+		Name:      name,
+		Status:    status,
+		URL:       url,
+		CreatedAt: time.Now().UTC(),
+		Stats:     CampaignStats{},
+	}
+	s.campaigns[c.ID] = c
+	return c, nil
+}
+
+func (s *Store) GetCampaigns() []*Campaign {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	result := make([]*Campaign, 0, len(s.campaigns))
+	for _, c := range s.campaigns {
+		result = append(result, c)
+	}
+	sort.Slice(result, func(i, j int) bool {
+		return result[i].CreatedAt.Before(result[j].CreatedAt)
+	})
+	return result
+}
+
+// ============ Session Record Methods ============
+
+func (s *Store) AddSessionRecord(rec SessionRecord) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.sessionRecords = append(s.sessionRecords, rec)
+}
+
+func (s *Store) GetSessionRecords(search string, phishletFilter string, limit int, offset int) SessionListResponse {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	filtered := make([]SessionRecord, 0)
+	for _, rec := range s.sessionRecords {
+		match := true
+		if search != "" {
+			if rec.Username != search && rec.SessionID != search && rec.RemoteIP != search {
+				match = false
+			}
+		}
+		if match && phishletFilter != "" && rec.PhishletID != phishletFilter {
+			match = false
+		}
+		if match {
+			filtered = append(filtered, rec)
+		}
+	}
+
+	total := len(filtered)
+
+	// apply pagination
+	if offset < 0 {
+		offset = 0
+	}
+	if offset > total {
+		offset = total
+	}
+	end := offset + limit
+	if end > total {
+		end = total
+	}
+	if end < offset {
+		end = offset
+	}
+
+	displayed := end - offset
+	records := filtered[offset:end]
+
+	return SessionListResponse{
+		Records:  records,
+		Total:    total,
+		Displayed: displayed,
+	}
+}
+
+func (s *Store) GetSessionRecordDetail(id string) (*SessionRecordDetail, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	for _, rec := range s.sessionRecords {
+		if rec.ID == id {
+			detail := &SessionRecordDetail{
+				ID:           rec.ID,
+				PhishletID:   rec.PhishletID,
+				SessionID:    rec.SessionID,
+				Username:     rec.Username,
+				LoginURL:     rec.LoginURL,
+				AuthStatus:   rec.AuthStatus,
+				UserAgent:    rec.UserAgent,
+				RemoteIP:     rec.RemoteIP,
+				CreatedAt:    rec.CreatedAt,
+				UpdatedAt:    rec.UpdatedAt,
+				Metadata:     rec.Metadata,
+			}
+			return detail, true
+		}
+	}
+	return nil, false
+}
+
+func (s *Store) ExportSessions(format string) ([]byte, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	if format == "json" {
+		return json.MarshalIndent(s.sessionRecords, "", "  ")
+	}
+
+	// CSV
+	var lines []string
+	lines = append(lines, "id,phishlet_id,session_id,username,login_url,auth_status,user_agent,remote_ip,created_at,updated_at")
+	for _, rec := range s.sessionRecords {
+		line := fmt.Sprintf("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s",
+			rec.ID, rec.PhishletID, rec.SessionID, rec.Username, rec.LoginURL,
+			rec.AuthStatus, rec.UserAgent, rec.RemoteIP,
+			rec.CreatedAt.UTC().Format(time.RFC3339), rec.UpdatedAt.UTC().Format(time.RFC3339))
+		lines = append(lines, line)
+	}
+	return []byte(strings.Join(lines, "\n")), nil
+}
+
+// ============ Config Methods ============
+
+func (s *Store) GetNetworkConfig() *NetworkConfig {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.networkConfig
+}
+
+func (s *Store) GetGeneralConfig() *GeneralConfig {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.generalConfig
+}
+
+func (s *Store) UpdateConfig(req ConfigUpdateRequest) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if req.Network != nil {
+		s.networkConfig = req.Network
+	}
+	if req.General != nil {
+		s.generalConfig = req.General
+	}
+
+	return s.saveConfig()
+}
+
+// ============ Helpers ============
+
+func generateID() string {
+	bytes := make([]byte, 16)
+	rand.Read(bytes)
+	return hex.EncodeToString(bytes)
+}
+
 func normalizeUsername(username string) string {
 	if len(username) > 64 {
 		username = username[:64]
 	}
-
 	return username
 }
 
