@@ -69,11 +69,11 @@ type Metrics struct {
 // ============ Dashboard Statistics ============
 
 type DashboardStats struct {
-	TotalVisits      int `json:"total_visits"`
-	ValidLogins      int `json:"valid_logins"`
-	InvalidLogins    int `json:"invalid_logins"`
-	TotalSessions    int `json:"total_sessions"`
-	UniquePhishlets  int `json:"unique_phishlets"`
+	TotalVisits     int `json:"total_visits"`
+	ValidLogins     int `json:"valid_logins"`
+	InvalidLogins   int `json:"invalid_logins"`
+	TotalSessions   int `json:"total_sessions"`
+	UniquePhishlets int `json:"unique_phishlets"`
 }
 
 type SessionTimeseriesPoint struct {
@@ -90,10 +90,10 @@ type PhishletStat struct {
 }
 
 type DashboardData struct {
-	Stats           DashboardStats        `json:"stats"`
+	Stats           DashboardStats           `json:"stats"`
 	Timeseries      []SessionTimeseriesPoint `json:"timeseries"`
-	PhishletStats   []PhishletStat        `json:"phishlet_stats"`
-	DisplayedRecord int                   `json:"displayed_record_count"`
+	PhishletStats   []PhishletStat           `json:"phishlet_stats"`
+	DisplayedRecord int                      `json:"displayed_record_count"`
 }
 
 // ============ Phishlet Management ============
@@ -124,21 +124,21 @@ type Lure struct {
 }
 
 type CreateLureRequest struct {
-	PhishletID string `json:"phishlet_id"`
-	Path       string `json:"path"`
-	Hostname   string `json:"hostname"`
+	PhishletID  string `json:"phishlet_id"`
+	Path        string `json:"path"`
+	Hostname    string `json:"hostname"`
 	RedirectURL string `json:"redirect_url"`
 }
 
 // ============ Campaign Management ============
 
 type Campaign struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	Status    string    `json:"status"`
-	URL       string    `json:"url"`
-	CreatedAt time.Time `json:"created_at"`
-	Stats     CampaignStats `json:"stats"`
+	ID        string         `json:"id"`
+	Name      string         `json:"name"`
+	Status    string         `json:"status"`
+	URL       string         `json:"url"`
+	CreatedAt time.Time      `json:"created_at"`
+	Stats     CampaignStats  `json:"stats"`
 }
 
 type CampaignStats struct {
@@ -156,41 +156,41 @@ type CreateCampaignRequest struct {
 // ============ Session / Visitor Records ============
 
 type SessionRecord struct {
-	ID             string            `json:"id"`
-	PhishletID     string            `json:"phishlet_id"`
-	SessionID      string            `json:"session_id"`
-	Username       string            `json:"username"`
-	LoginURL       string            `json:"login_url"`
-	AuthStatus     string            `json:"auth_status"` // valid, invalid
-	UserAgent      string            `json:"user_agent"`
-	RemoteIP       string            `json:"remote_ip"`
-	CreatedAt      time.Time         `json:"created_at"`
-	UpdatedAt      time.Time         `json:"updated_at"`
-	Metadata       map[string]string `json:"metadata"`
+	ID           string            `json:"id"`
+	PhishletID   string            `json:"phishlet_id"`
+	SessionID    string            `json:"session_id"`
+	Username     string            `json:"username"`
+	LoginURL     string            `json:"login_url"`
+	AuthStatus   string            `json:"auth_status"` // valid, invalid
+	UserAgent    string            `json:"user_agent"`
+	RemoteIP     string            `json:"remote_ip"`
+	CreatedAt    time.Time         `json:"created_at"`
+	UpdatedAt    time.Time         `json:"updated_at"`
+	Metadata     map[string]string `json:"metadata"`
 }
 
 type SessionRecordDetail struct {
-	ID             string            `json:"id"`
-	PhishletID     string            `json:"phishlet_id"`
-	SessionID      string            `json:"session_id"`
-	Username       string            `json:"username"`
-	Password       string            `json:"password,omitempty"`
-	LoginURL       string            `json:"login_url"`
-	AuthStatus     string            `json:"auth_status"`
-	UserAgent      string            `json:"user_agent"`
-	RemoteIP       string            `json:"remote_ip"`
-	CreatedAt      time.Time         `json:"created_at"`
-	UpdatedAt      time.Time         `json:"updated_at"`
-	Metadata       map[string]string `json:"metadata"`
-	CookieTokens   map[string]string `json:"cookie_tokens,omitempty"`
-	BodyTokens     map[string]string `json:"body_tokens,omitempty"`
-	HttpTokens     map[string]string `json:"http_tokens,omitempty"`
+	ID           string            `json:"id"`
+	PhishletID   string            `json:"phishlet_id"`
+	SessionID    string            `json:"session_id"`
+	Username     string            `json:"username"`
+	Password     string            `json:"password,omitempty"`
+	LoginURL     string            `json:"login_url"`
+	AuthStatus   string            `json:"auth_status"`
+	UserAgent    string            `json:"user_agent"`
+	RemoteIP     string            `json:"remote_ip"`
+	CreatedAt    time.Time         `json:"created_at"`
+	UpdatedAt    time.Time         `json:"updated_at"`
+	Metadata     map[string]string `json:"metadata"`
+	CookieTokens map[string]string `json:"cookie_tokens,omitempty"`
+	BodyTokens   map[string]string `json:"body_tokens,omitempty"`
+	HttpTokens   map[string]string `json:"http_tokens,omitempty"`
 }
 
 type SessionListResponse struct {
-	Records      []SessionRecord `json:"records"`
-	Total        int             `json:"total"`
-	Displayed    int             `json:"displayed"`
+	Records  []SessionRecord `json:"records"`
+	Total    int             `json:"total"`
+	Displayed int            `json:"displayed"`
 }
 
 // ============ Configuration ============
@@ -210,11 +210,11 @@ type GeneralConfig struct {
 }
 
 type ConfigUpdateRequest struct {
-	Network *NetworkConfig `json:"network,omitempty"`
-	General *GeneralConfig `json:"general,omitempty"`
+	Network *NetworkConfig  `json:"network,omitempty"`
+	General *GeneralConfig  `json:"general,omitempty"`
 }
 
-// ============ Store Extension ============
+// ============ Store ============
 
 type Store struct {
 	mu         sync.RWMutex
@@ -226,14 +226,14 @@ type Store struct {
 	metrics    Metrics
 
 	// Dashboard / management state
-	dashboardStats   DashboardStats
+	dashboardStats    DashboardStats
 	sessionTimeseries []SessionTimeseriesPoint
-	phishletStats    []PhishletStat
-	displayedRecord  int
+	phishletStats     []PhishletStat
+	displayedRecord   int
 
-	phishlets   map[string]*Phishlet
-	lures       map[string]*Lure
-	campaigns   map[string]*Campaign
+	phishlets    map[string]*Phishlet
+	lures        map[string]*Lure
+	campaigns    map[string]*Campaign
 	sessionRecords []SessionRecord
 
 	networkConfig  *NetworkConfig
@@ -262,33 +262,28 @@ func NewStore(usersPath string) (*Store, error) {
 			AutoCert:   true,
 			BaseDomain: "",
 		},
-		configPath:     filepath.Join(filepath.Dir(usersPath), "config.json"),
+		configPath: filepath.Join(filepath.Dir(usersPath), "config.json"),
 	}
 
 	if err := store.loadUsers(); err != nil {
 		return nil, err
 	}
 
-	if err := store.loadConfig(); err != nil {
-		// config file may not exist yet; defaults are fine
-	}
+	_ = store.loadConfig()
 
 	return store, nil
 }
 
 func (s *Store) loadUsers() error {
 	data, err := os.ReadFile(s.usersPath)
-
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
-
 	if err != nil {
 		return err
 	}
 
 	users := make(map[string]*User)
-
 	if err := json.Unmarshal(data, &users); err != nil {
 		return err
 	}
@@ -308,7 +303,6 @@ func (s *Store) saveUsers() error {
 	}
 
 	tempPath := s.usersPath + ".tmp"
-
 	if err := os.WriteFile(tempPath, data, 0600); err != nil {
 		return err
 	}
@@ -371,26 +365,22 @@ func (s *Store) saveConfig() error {
 	return os.Rename(tempPath, s.configPath)
 }
 
-// ============ Existing methods (unchanged) ============
+// ============ Existing methods ============
 
 func (s *Store) HasUsers() bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-
 	return len(s.users) > 0
 }
 
 func (s *Store) CreateUser(username, password, role string) error {
 	username = normalizeUsername(username)
-
 	if !validUsername(username) {
 		return ErrInvalidUsername
 	}
-
 	if !strongPassword(password) {
 		return ErrWeakPassword
 	}
-
 	if role != "admin" && role != "researcher" && role != "auditor" {
 		return ErrInvalidRole
 	}
@@ -408,7 +398,6 @@ func (s *Store) CreateUser(username, password, role string) error {
 	}
 
 	now := time.Now().UTC()
-
 	s.users[username] = &User{
 		Username:     username,
 		PasswordHash: string(passwordHash),
@@ -443,20 +432,16 @@ func (s *Store) Authenticate(username, password, clientIP string) (*User, error)
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)); err != nil {
 		user.FailedLoginAttempts++
 		s.loginTries[clientIP] = append(s.loginTries[clientIP], time.Now().UTC())
-
 		if user.FailedLoginAttempts >= 5 {
 			user.LockedUntil = time.Now().UTC().Add(15 * time.Minute)
 		}
-
 		_ = s.saveUsers()
-
 		return nil, ErrInvalidCredentials
 	}
 
 	user.FailedLoginAttempts = 0
 	user.LockedUntil = time.Time{}
 	user.LastLoginAt = time.Now().UTC()
-
 	_ = s.saveUsers()
 
 	return user, nil
@@ -467,7 +452,6 @@ func (s *Store) CreateSession(user *User) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-
 	csrfToken, err := randomToken(32)
 	if err != nil {
 		return nil, err
@@ -484,7 +468,6 @@ func (s *Store) CreateSession(user *User) (*Session, error) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	s.sessions[session.TokenHash] = session
 
 	return session, nil
@@ -494,7 +477,6 @@ func (s *Store) GetSession(token string) (*Session, bool) {
 	if token == "" {
 		return nil, false
 	}
-
 	tokenHash := hashToken(token)
 
 	s.mu.RLock()
@@ -504,7 +486,6 @@ func (s *Store) GetSession(token string) (*Session, bool) {
 	if !exists || time.Now().After(session.ExpiresAt) {
 		return nil, false
 	}
-
 	return session, true
 }
 
@@ -512,12 +493,9 @@ func (s *Store) DeleteSession(token string) {
 	if token == "" {
 		return
 	}
-
 	tokenHash := hashToken(token)
-
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	delete(s.sessions, tokenHash)
 }
 
@@ -560,7 +538,6 @@ func (s *Store) ChangePassword(username, currentPassword, newPassword string) er
 func (s *Store) RecordAudit(actor, action, detail string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	s.audit = append(s.audit, AuditEvent{
 		ID:        len(s.audit) + 1,
 		Actor:     actor,
@@ -573,17 +550,14 @@ func (s *Store) RecordAudit(actor, action, detail string) {
 func (s *Store) GetAudit() []AuditEvent {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-
 	result := make([]AuditEvent, len(s.audit))
 	copy(result, s.audit)
-
 	return result
 }
 
 func (s *Store) RecordResearchEvent() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	s.metrics.ResearchEvents++
 	s.metrics.LastEventAt = time.Now().UTC()
 }
@@ -591,7 +565,6 @@ func (s *Store) RecordResearchEvent() {
 func (s *Store) GetMetrics() Metrics {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-
 	return s.metrics
 }
 
@@ -600,7 +573,6 @@ func (s *Store) GetMetrics() Metrics {
 func (s *Store) GetDashboardData() DashboardData {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-
 	return DashboardData{
 		Stats:           s.dashboardStats,
 		Timeseries:      s.sessionTimeseries,
@@ -612,16 +584,13 @@ func (s *Store) GetDashboardData() DashboardData {
 func (s *Store) RecordVisit(phishletID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	s.dashboardStats.TotalVisits++
-	// update phishlet stat
-	for _, ps := range s.phishletStats {
-		if ps.Name == phishletID {
-			ps.Visits++
+	for i := range s.phishletStats {
+		if s.phishletStats[i].Name == phishletID {
+			s.phishletStats[i].Visits++
 			break
 		}
 	}
-	// add timeseries point for today
 	today := time.Now().UTC().Format("2006-01-02")
 	found := false
 	for i := range s.sessionTimeseries {
@@ -639,19 +608,16 @@ func (s *Store) RecordVisit(phishletID string) {
 func (s *Store) RecordLogin(phishletID string, valid bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	if valid {
 		s.dashboardStats.ValidLogins++
 	} else {
 		s.dashboardStats.InvalidLogins++
 	}
-
-	for i, ps := range s.phishletStats {
-		if ps.Name == phishletID {
+	for i := range s.phishletStats {
+		if s.phishletStats[i].Name == phishletID {
 			if valid {
-				ps.Logins++
+				s.phishletStats[i].Logins++
 			}
-			s.phishletStats[i] = ps
 			break
 		}
 	}
@@ -660,13 +626,10 @@ func (s *Store) RecordLogin(phishletID string, valid bool) {
 func (s *Store) RecordSession(phishletID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	s.dashboardStats.TotalSessions++
-
-	for i, ps := range s.phishletStats {
-		if ps.Name == phishletID {
-			ps.Sessions++
-			s.phishletStats[i] = ps
+	for i := range s.phishletStats {
+		if s.phishletStats[i].Name == phishletID {
+			s.phishletStats[i].Sessions++
 			break
 		}
 	}
@@ -682,7 +645,6 @@ func (s *Store) SetPhishletStats(stats []PhishletStat) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.phishletStats = stats
-	// count unique
 	s.dashboardStats.UniquePhishlets = len(stats)
 }
 
@@ -715,7 +677,6 @@ func (s *Store) CreatePhishlet(name, hostname string) (*Phishlet, error) {
 	}
 	s.phishlets[id] = p
 
-	// also add to dashboard stats
 	s.phishletStats = append(s.phishletStats, PhishletStat{
 		Name:     name,
 		Hostname: hostname,
@@ -731,7 +692,6 @@ func (s *Store) CreatePhishlet(name, hostname string) (*Phishlet, error) {
 func (s *Store) GetPhishlets() []*Phishlet {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-
 	result := make([]*Phishlet, 0, len(s.phishlets))
 	for _, p := range s.phishlets {
 		result = append(result, p)
@@ -745,7 +705,6 @@ func (s *Store) GetPhishlets() []*Phishlet {
 func (s *Store) GetVisiblePhishlets() []*Phishlet {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-
 	result := make([]*Phishlet, 0)
 	for _, p := range s.phishlets {
 		if !p.Hidden {
@@ -761,12 +720,10 @@ func (s *Store) GetVisiblePhishlets() []*Phishlet {
 func (s *Store) UpdatePhishlet(id, name, hostname, status string, hidden bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	p, exists := s.phishlets[id]
 	if !exists {
 		return ErrUserNotFound
 	}
-
 	p.Name = name
 	p.Hostname = hostname
 	p.Status = status
@@ -777,7 +734,6 @@ func (s *Store) UpdatePhishlet(id, name, hostname, status string, hidden bool) e
 func (s *Store) DeletePhishlet(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	if _, exists := s.phishlets[id]; !exists {
 		return ErrUserNotFound
 	}
@@ -788,7 +744,6 @@ func (s *Store) DeletePhishlet(id string) error {
 func (s *Store) TogglePhishletHidden(id string, hidden bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	p, exists := s.phishlets[id]
 	if !exists {
 		return ErrUserNotFound
@@ -822,7 +777,6 @@ func (s *Store) CreateLure(phishletID, path, hostname, redirectURL string) (*Lur
 func (s *Store) GetLures() []*Lure {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-
 	result := make([]*Lure, 0, len(s.lures))
 	for _, l := range s.lures {
 		result = append(result, l)
@@ -836,7 +790,6 @@ func (s *Store) GetLures() []*Lure {
 func (s *Store) DeleteLure(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	if _, exists := s.lures[id]; !exists {
 		return ErrUserNotFound
 	}
@@ -865,7 +818,6 @@ func (s *Store) CreateCampaign(name, status, url string) (*Campaign, error) {
 func (s *Store) GetCampaigns() []*Campaign {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-
 	result := make([]*Campaign, 0, len(s.campaigns))
 	for _, c := range s.campaigns {
 		result = append(result, c)
@@ -881,7 +833,6 @@ func (s *Store) GetCampaigns() []*Campaign {
 func (s *Store) AddSessionRecord(rec SessionRecord) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	s.sessionRecords = append(s.sessionRecords, rec)
 }
 
@@ -907,7 +858,6 @@ func (s *Store) GetSessionRecords(search string, phishletFilter string, limit in
 
 	total := len(filtered)
 
-	// apply pagination
 	if offset < 0 {
 		offset = 0
 	}
@@ -965,7 +915,6 @@ func (s *Store) ExportSessions(format string) ([]byte, error) {
 		return json.MarshalIndent(s.sessionRecords, "", "  ")
 	}
 
-	// CSV
 	var lines []string
 	lines = append(lines, "id,phishlet_id,session_id,username,login_url,auth_status,user_agent,remote_ip,created_at,updated_at")
 	for _, rec := range s.sessionRecords {
@@ -1025,7 +974,6 @@ func validUsername(username string) bool {
 	if len(username) < 3 || len(username) > 64 {
 		return false
 	}
-
 	for _, character := range username {
 		valid := (character >= 'a' && character <= 'z') ||
 			(character >= 'A' && character <= 'Z') ||
@@ -1033,12 +981,10 @@ func validUsername(username string) bool {
 			character == '.' ||
 			character == '_' ||
 			character == '-'
-
 		if !valid {
 			return false
 		}
 	}
-
 	return true
 }
 
@@ -1049,23 +995,19 @@ func strongPassword(password string) bool {
 func isRateLimited(attempts []time.Time) bool {
 	now := time.Now().UTC()
 	recentAttempts := 0
-
 	for _, attempt := range attempts {
 		if now.Sub(attempt) < 15*time.Minute {
 			recentAttempts++
 		}
 	}
-
 	return recentAttempts >= 10
 }
 
 func randomToken(length int) (string, error) {
 	bytes := make([]byte, length)
-
 	if _, err := rand.Read(bytes); err != nil {
 		return "", err
 	}
-
 	return hex.EncodeToString(bytes), nil
 }
 
@@ -1076,15 +1018,12 @@ func hashToken(token string) string {
 
 func readJSON(w http.ResponseWriter, r *http.Request, destination any) error {
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
-
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
-
 	if err := decoder.Decode(destination); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_json")
 		return err
 	}
-
 	return nil
 }
 
