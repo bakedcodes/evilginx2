@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -28,10 +29,12 @@ func NewServer(addr, usersPath string) (*Server, error) {
 
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("GET /api/health", server.health)
+	// Auth routes (no auth required)
 	mux.HandleFunc("GET /api/auth/status", server.authStatus)
 	mux.HandleFunc("POST /api/auth/register", server.register)
 	mux.HandleFunc("POST /api/auth/login", server.login)
+
+	// Protected API routes
 	mux.HandleFunc("POST /api/auth/logout", server.requireAuth(server.logout))
 	mux.HandleFunc("GET /api/auth/me", server.requireAuth(server.currentUser))
 	mux.HandleFunc("POST /api/auth/change-password", server.requireAuth(server.changePassword))
@@ -41,38 +44,43 @@ func NewServer(addr, usersPath string) (*Server, error) {
 	mux.HandleFunc("POST /api/metrics/research-event", server.requireAuth(server.recordResearchEvent))
 	mux.HandleFunc("GET /api/audit", server.requireAuth(server.getAudit))
 
-	// ============ Dashboard ============
+	// Dashboard
 	mux.HandleFunc("GET /api/dashboard/stats", server.requireAuth(server.getDashboardStats))
 	mux.HandleFunc("GET /api/dashboard/timeseries", server.requireAuth(server.getDashboardTimeseries))
 	mux.HandleFunc("GET /api/dashboard/phishlets", server.requireAuth(server.getDashboardPhishlets))
 
-	// ============ Phishlet Management ============
+	// Phishlet Management
 	mux.HandleFunc("GET /api/phishlets", server.requireAuth(server.getPhishlets))
 	mux.HandleFunc("POST /api/phishlets", server.requireAuth(server.createPhishlet))
 	mux.HandleFunc("PUT /api/phishlets/{id}", server.requireAuth(server.updatePhishlet))
 	mux.HandleFunc("DELETE /api/phishlets/{id}", server.requireAuth(server.deletePhishlet))
 	mux.HandleFunc("PATCH /api/phishlets/{id}/hidden", server.requireAuth(server.togglePhishletHidden))
 
-	// ============ Lure Management ============
+	// Lure Management
 	mux.HandleFunc("GET /api/lures", server.requireAuth(server.getLures))
 	mux.HandleFunc("POST /api/lures", server.requireAuth(server.createLure))
 	mux.HandleFunc("DELETE /api/lures/{id}", server.requireAuth(server.deleteLure))
 
-	// ============ Campaign Management ============
+	// Campaign Management
 	mux.HandleFunc("GET /api/campaigns", server.requireAuth(server.getCampaigns))
 	mux.HandleFunc("POST /api/campaigns", server.requireAuth(server.createCampaign))
 
-	// ============ Session Records ============
+	// Session Records
 	mux.HandleFunc("GET /api/sessions", server.requireAuth(server.getSessions))
 	mux.HandleFunc("GET /api/sessions/{id}", server.requireAuth(server.getSessionDetail))
 	mux.HandleFunc("GET /api/sessions/export", server.requireAuth(server.exportSessions))
 
-	// ============ Configuration ============
+	// Configuration
 	mux.HandleFunc("GET /api/config/network", server.requireAuth(server.getNetworkConfig))
 	mux.HandleFunc("GET /api/config/general", server.requireAuth(server.getGeneralConfig))
 	mux.HandleFunc("POST /api/config", server.requireAuth(server.updateConfig))
 
-	mux.Handle("/", http.FileServer(http.Dir("./web")))
+	// Health (public)
+	mux.HandleFunc("GET /api/health", server.health)
+
+	// Static file server with auth middleware for HTML pages
+	fileServer := http.FileServer(http.Dir("./web"))
+	mux.HandleFunc("/", server.requireAuthHTML(fileServer))
 
 	server.http = &http.Server{
 		Addr:              addr,
@@ -96,11 +104,60 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "no-referrer")
+		// Allow inline styles and same-origin scripts for the control panel
 		w.Header().Set(
 			"Content-Security-Policy",
-			"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'",
+			"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'",
 		)
 
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) requireAuthHTML(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Allow login page and auth status without authentication
+		if r.URL.Path == "/login.html" || r.URL.Path == "/" {
+			// Check if already authenticated
+			cookie, err := r.Cookie(sessionCookieName)
+			if err == nil && cookie.Value != "" {
+				if _, valid := s.store.GetSession(cookie.Value); valid {
+					// Already authenticated, redirect to dashboard
+					http.Redirect(w, r, "/index.html", http.StatusFound)
+					return
+				}
+			}
+			// Serve login page
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		// For all other HTML pages, require authentication
+		cookie, err := r.Cookie(sessionCookieName)
+		if err != nil || cookie.Value == "" {
+			http.Redirect(w, r, "/login.html", http.StatusFound)
+			return
+		}
+
+		session, valid := s.store.GetSession(cookie.Value)
+		if !valid {
+			http.Redirect(w, r, "/login.html", http.StatusFound)
+			return
+		}
+
+		// CSRF check for state-changing methods
+		if r.Method == http.MethodPost || r.Method == http.MethodPut ||
+			r.Method == http.MethodPatch || r.Method == http.MethodDelete {
+			csrfCookie, err := r.Cookie(csrfCookieName)
+			csrfHeader := r.Header.Get("X-CSRF-Token")
+			if err != nil || csrfCookie.Value == "" || csrfHeader == "" ||
+				!constantTimeEqual(csrfCookie.Value, csrfHeader) {
+				writeError(w, http.StatusForbidden, "invalid_csrf_token")
+				return
+			}
+		}
+
+		r = r.WithContext(withSession(r.Context(), session))
 		next.ServeHTTP(w, r)
 	})
 }
@@ -533,7 +590,6 @@ func (s *Server) getSessions(w http.ResponseWriter, r *http.Request) {
 
 	response := s.store.GetSessionRecords(search, phishletFilter, limit, offset)
 
-	// update displayed record count in dashboard
 	s.store.SetDisplayedRecord(response.Displayed)
 
 	writeJSON(w, http.StatusOK, response)
@@ -617,4 +673,13 @@ func writeCSV(w io.Writer, records [][]string) error {
 		}
 	}
 	return nil
+}
+
+// clientIP extracts the client IP from a request
+func clientIP(r *http.Request) string {
+	ip := r.RemoteAddr
+	if index := strings.LastIndex(ip, ":"); index != -1 {
+		ip = ip[:index]
+	}
+	return ip
 }
