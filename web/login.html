@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evilginx2 Control Panel - Login</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="login-page">
+  <div class="login-card">
+    <h2>Evilginx2 Control Panel</h2>
+    <div id="loginAlert" class="alert alert-error"></div>
+
+    <div id="setupNotice" class="setup-notice" style="display:none;">
+      No administrator account has been created yet. Please register below.
+    </div>
+
+    <form id="loginForm" class="login-form">
+      <div class="form-group">
+        <label for="loginUsername">Username</label>
+        <input type="text" id="loginUsername" name="username" required autocomplete="username">
+      </div>
+      <div class="form-group">
+        <label for="loginPassword">Password</label>
+        <input type="password" id="loginPassword" name="password" required autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn btn-primary" id="loginBtn">Sign In</button>
+    </form>
+
+    <div id="registerSection" style="display:none; margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1rem;">
+      <h3 style="font-size: 1rem; margin-bottom: 1rem; color: var(--text-muted);">Create Administrator Account</h3>
+      <form id="registerForm" class="login-form">
+        <div class="form-group">
+          <label for="regUsername">Username (3-64 chars)</label>
+          <input type="text" id="regUsername" name="username" required>
+        </div>
+        <div class="form-group">
+          <label for="regPassword">Password (min 12 chars)</label>
+          <input type="password" id="regPassword" name="password" required>
+        </div>
+        <div class="form-group">
+          <label for="regConfirmPassword">Confirm Password</label>
+          <input type="password" id="regConfirmPassword" name="confirm_password" required>
+        </div>
+        <button type="submit" class="btn btn-primary" id="regBtn">Create Account</button>
+        <button type="button" class="btn btn-secondary" id="showLoginBtn" style="margin-left: 0.5rem;">Back to Login</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '/api';
+
+function getCookie(name) {
+  const v = document.cookie.match('(^|;)\s*' + name + '\s*=([^;]+)');
+  return v ? decodeURIComponent(v[2]) : null;
+}
+
+function showAlert(el, msg, type = 'error') {
+  el.textContent = msg;
+  el.className = 'alert alert-' + type;
+  el.style.display = 'block';
+}
+
+function hideAlert(el) {
+  el.style.display = 'none';
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(API + path, {
+    ...opts,
+    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+    credentials: 'include',
+  });
+  if (res.status === 401) {
+    throw new Error('authentication_required');
+  }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Request failed');
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+async function checkAuthStatus() {
+  try {
+    const status = await api('/api/auth/status');
+    if (status && !status.setup_required) {
+      // Already has users, check if we have a session
+      const me = await api('/api/auth/me');
+      if (me) {
+        window.location.href = '/index.html';
+        return;
+      }
+    }
+  } catch (e) {
+    // Ignore
+  }
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const btn = document.getElementById('loginBtn');
+  const alertEl = document.getElementById('loginAlert');
+  hideAlert(alertEl);
+
+  const username = document.getElementById('loginUsername').value;
+  const password = document.getElementById('loginPassword').value;
+
+  btn.disabled = true;
+  btn.textContent = 'Signing in...';
+
+  try {
+    await api('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+    window.location.href = '/index.html';
+  } catch (err) {
+    showAlert(alertEl, err.message === 'authentication_required' ? 'Session expired. Please sign in again.' : err.message);
+    btn.disabled = false;
+    btn.textContent = 'Sign In';
+  }
+}
+
+async function handleRegister(e) {
+  e.preventDefault();
+  const btn = document.getElementById('regBtn');
+  const alertEl = document.getElementById('loginAlert');
+  hideAlert(alertEl);
+
+  const username = document.getElementById('regUsername').value;
+  const password = document.getElementById('regPassword').value;
+  const confirmPassword = document.getElementById('regConfirmPassword').value;
+
+  if (password !== confirmPassword) {
+    showAlert(alertEl, 'Passwords do not match');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Creating...';
+
+  try {
+    await api('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ username, password, confirm_password: confirmPassword }),
+    });
+    // Auto-login after registration
+    await api('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+    window.location.href = '/index.html';
+  } catch (err) {
+    showAlert(alertEl, err.message);
+    btn.disabled = false;
+    btn.textContent = 'Create Account';
+  }
+}
+
+document.getElementById('loginForm').addEventListener('submit', handleLogin);
+document.getElementById('registerForm').addEventListener('submit', handleRegister);
+document.getElementById('showLoginBtn').addEventListener('click', () => {
+  document.getElementById('registerSection').style.display = 'none';
+  document.getElementById('loginForm').style.display = 'flex';
+  hideAlert(document.getElementById('loginAlert'));
+});
+
+// Check if setup is required
+async function init() {
+  try {
+    const status = await api('/api/auth/status');
+    if (status && status.setup_required) {
+      document.getElementById('setupNotice').style.display = 'block';
+      document.getElementById('loginForm').style.display = 'none';
+      document.getElementById('registerSection').style.display = 'block';
+    } else {
+      // Check if already logged in
+      const me = await api('/api/auth/me');
+      if (me) {
+        window.location.href = '/index.html';
+      }
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+init();
+</script>
+</body>
+</html>
