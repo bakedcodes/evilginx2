@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -80,7 +79,7 @@ func NewServer(addr, usersPath string) (*Server, error) {
 
 	// Static file server with auth middleware for HTML pages
 	fileServer := http.FileServer(http.Dir("./web"))
-	mux.HandleFunc("/", server.requireAuthHTML(fileServer))
+	mux.Handle("/", server.requireAuthHTML(fileServer))
 
 	server.http = &http.Server{
 		Addr:              addr,
@@ -675,11 +674,3 @@ func writeCSV(w io.Writer, records [][]string) error {
 	return nil
 }
 
-// clientIP extracts the client IP from a request
-func clientIP(r *http.Request) string {
-	ip := r.RemoteAddr
-	if index := strings.LastIndex(ip, ":"); index != -1 {
-		ip = ip[:index]
-	}
-	return ip
-}
