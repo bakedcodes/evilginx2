@@ -4,130 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Evilginx2 Control Panel</title>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  :root {
-    --bg: #f5f7fa;
-    --sidebar: #1a1a2e;
-    --header: #ffffff;
-    --card: #ffffff;
-    --text: #333333;
-    --text-muted: #666666;
-    --border: #e0e0e0;
-    --primary: #2563eb;
-    --primary-hover: #1d4ed8;
-    --success: #16a34a;
-    --danger: #dc2626;
-    --warning: #d97706;
-    --table-bg: #ffffff;
-    --row-hover: #f3f4f6;
-    --modal-bg: rgba(0,0,0,0.5);
-  }
-  [data-theme="dark"] {
-    --bg: #0f172a;
-    --sidebar: #0f172a;
-    --header: #1e293b;
-    --card: #1e293b;
-    --text: #f1f5f9;
-    --text-muted: #94a3b8;
-    --border: #334155;
-    --table-bg: #0f172a;
-    --row-hover: #1e293b;
-  }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); transition: background 0.3s, color 0.3s; }
-  a { color: inherit; text-decoration: none; }
-  button { cursor: pointer; font: inherit; }
-  input, select, textarea { font: inherit; background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 6px 10px; border-radius: 4px; width: 100%; }
-  input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); }
-  .sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: 240px; background: var(--sidebar); color: #fff; display: flex; flex-direction: column; z-index: 100; }
-  .sidebar-header { padding: 1.5rem; font-weight: 700; font-size: 1.25rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 0.5rem; }
-  .sidebar nav { flex: 1; overflow-y: auto; padding: 0.75rem 0; }
-  .sidebar a { display: flex; align-items: center; gap: 0.75rem; padding: 0.625rem 1.5rem; color: #cbd5e1; font-size: 0.9375rem; transition: background 0.2s; }
-  .sidebar a:hover { background: rgba(255,255,255,0.1); color: #fff; }
-  .sidebar a.active { background: var(--primary); color: #fff; }
-  .sidebar-footer { padding: 1rem 1.5rem; border-top: 1px solid var(--border); }
-  .theme-toggle { width: 100%; padding: 0.625rem; background: transparent; border: 1px solid var(--border); color: #cbd5e1; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; }
-  .main { margin-left: 240px; padding: 2rem; max-width: 100vw; transition: margin-left 0.3s; }
-  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
-  .header h1 { font-size: 1.5rem; font-weight: 700; }
-  .user-info { display: flex; align-items: center; gap: 1rem; font-size: 0.9375rem; color: var(--text-muted); }
-  .btn { padding: 0.625rem 1rem; border: none; border-radius: 6px; font-size: 0.9375rem; font-weight: 500; display: inline-flex; align-items: center; gap: 0.5rem; transition: background 0.2s; }
-  .btn-primary { background: var(--primary); color: #fff; }
-  .btn-primary:hover { background: var(--primary-hover); }
-  .btn-secondary { background: var(--border); color: var(--text); }
-  .btn-secondary:hover { background: #d1d5db; }
-  .btn-danger { background: var(--danger); color: #fff; }
-  .btn-danger:hover { background: #b91c1c; }
-  .btn-sm { padding: 0.4rem 0.7rem; font-size: 0.875rem; }
-  .stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
-  .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; display: flex; align-items: center; gap: 1rem; }
-  .stat-card .value { font-size: 1.75rem; font-weight: 700; }
-  .stat-card .label { color: var(--text-muted); font-size: 0.875rem; }
-  .stat-card .icon { font-size: 1.5rem; opacity: 0.7; }
-  .section { background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 2rem; overflow: hidden; }
-  .section-header { padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: #f8fafc; }
-  [data-theme="dark"] .section-header { background: #0f172a; }
-  .section-header h2 { font-size: 1rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; }
-  .section-body { padding: 1.25rem; }
-  .table-wrap { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-  th { text-align: left; padding: 0.75rem; color: var(--text-muted); font-weight: 600; border-bottom: 1px solid var(--border); background: var(--table-bg); }
-  td { padding: 0.75rem; border-bottom: 1px solid var(--border); vertical-align: top; }
-  tr:hover { background: var(--row-hover); }
-  .badge { display: inline-block; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
-  .badge-enabled { background: #dcfce7; color: #166534; }
-  .badge-disabled { background: #fee2e2; color: #991b1b; }
-  .badge-hidden { background: #e2e8f0; color: #475569; }
-  [data-theme="dark"] .badge-enabled { background: #14532d; color: #bbf7d0; }
-  [data-theme="dark"] .badge-disabled { background: #7f1d1d; color: #fecaca; }
-  [data-theme="dark"] .badge-hidden { background: #334155; color: #94a3b8; }
-  .status-enabled { color: var(--success); font-weight: 600; }
-  .status-disabled { color: var(--danger); font-weight: 600; }
-  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
-  .form-group { display: flex; flex-direction: column; gap: 0.5rem; }
-  .form-group label { font-size: 0.875rem; font-weight: 600; color: var(--text-muted); }
-  .modal { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: var(--modal-bg); display: none; align-items: center; justify-content: center; z-index: 200; padding: 1rem; }
-  .modal.open { display: flex; }
-  .modal-content { background: var(--card); border-radius: 10px; width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; border: 1px solid var(--border); }
-  .modal-header { padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
-  .modal-header h3 { font-size: 1.125rem; font-weight: 600; }
-  .modal-body { padding: 1.25rem; }
-  .modal-footer { padding: 1rem 1.25rem; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.75rem; }
-  .close-btn { background: none; border: none; font-size: 1.5rem; color: var(--text-muted); padding: 0.25rem; line-height: 1; }
-  .close-btn:hover { color: var(--text); }
-  .detail-view { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem; margin-top: 1rem; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.875rem; }
-  .detail-view pre { background: #f8fafc; padding: 1rem; border-radius: 6px; overflow-x: auto; border: 1px solid var(--border); }
-  [data-theme="dark"] .detail-view pre { background: #0f172a; border-color: #334155; }
-  .detail-row { display: flex; justify-content: space-between; padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
-  .detail-row:last-child { border-bottom: none; }
-  .detail-key { color: var(--text-muted); font-weight: 600; }
-  .detail-value { word-break: break-all; }
-  .search-bar { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
-  .search-bar input { width: auto; min-width: 250px; }
-  .search-bar select { width: auto; min-width: 180px; }
-  .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem; }
-  .refresh-indicator { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--text-muted); }
-  .refresh-indicator .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
-  .refresh-indicator .dot.off { background: #94a3b8; }
-  .export-buttons { display: flex; gap: 0.5rem; }
-  .empty-state { text-align: center; padding: 3rem; color: var(--text-muted); }
-  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .canvas-wrap { position: relative; height: 200px; }
-  canvas { width: 100% !important; height: 200px !important; display: block; }
-  .chart-legend { display: flex; gap: 1.5rem; margin-top: 0.75rem; font-size: 0.875rem; justify-content: center; flex-wrap: wrap; }
-  .chart-item { display: flex; align-items: center; gap: 0.5rem; }
-  .chart-color { width: 12px; height: 12px; border-radius: 3px; }
-  .nav-icon { font-size: 1.1rem; width: 20px; text-align: center; }
-  .alert { padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1rem; font-size: 0.875rem; display: none; }
-  .alert-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
-  .alert-success { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
-  [data-theme="dark"] .alert-error { background: #7f1d1d; color: #fecaca; border-color: #450a0a; }
-  [data-theme="dark"] .alert-success { background: #14532d; color: #bbf7d0; border-color: #166534; }
-  .hidden { display: none !important; }
-  .phishlet-actions { display: flex; gap: 0.4rem; }
-  @media (max-width: 768px) { .main { margin-left: 0; padding: 1rem; } .sidebar { transform: translateX(-100%); transition: transform 0.3s; } .sidebar.open { transform: translateX(0); } }
-</style>
+<link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
 <div class="sidebar" id="sidebar">
@@ -144,7 +21,7 @@
   <div class="sidebar-footer">
     <button class="theme-toggle" id="themeToggle">
       <span>Dark Mode</span>
-      <span id="themeIcon">����</span>
+      <span id="themeIcon">🌙</span>
     </button>
   </div>
 </div>
@@ -162,7 +39,7 @@
     <div class="section-header">
       <h2>📊 Dashboard</h2>
       <div class="toolbar">
-        <button class="btn btn-sm btn-secondary" onclick="refreshDashboard()">Refresh</button>
+        <button class="btn btn-sm btn-secondary" id="btnRefreshDashboard">Refresh</button>
         <div class="refresh-indicator" id="refreshIndicator">
           <span class="dot off"></span>
           <span>Auto-refresh: off</span>
@@ -239,7 +116,7 @@
   <section id="section-phishlets" class="section hidden">
     <div class="section-header">
       <h2>🎯 Phishlet Management</h2>
-      <button class="btn btn-primary btn-sm" onclick="openPhishletModal()">Create Phishlet</button>
+      <button class="btn btn-primary btn-sm" id="btnCreatePhishlet">Create Phishlet</button>
     </div>
     <div class="section-body">
       <div class="table-wrap">
@@ -266,7 +143,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>Create Phishlet</h3>
-        <button class="close-btn" onclick="closePhishletModal()">×</button>
+        <button class="close-btn" id="btnClosePhishletModal">×</button>
       </div>
       <div class="modal-body">
         <form id="phishletForm">
@@ -281,8 +158,8 @@
         </form>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="closePhishletModal()">Cancel</button>
-        <button class="btn btn-primary" onclick="submitPhishlet()">Create</button>
+        <button class="btn btn-secondary" id="btnCancelPhishlet">Cancel</button>
+        <button class="btn btn-primary" id="btnSubmitPhishlet">Create</button>
       </div>
     </div>
   </div>
@@ -291,7 +168,7 @@
   <section id="section-lures" class="section hidden">
     <div class="section-header">
       <h2>🪝 Lure Management</h2>
-      <button class="btn btn-primary btn-sm" onclick="openLureModal()">Create Lure</button>
+      <button class="btn btn-primary btn-sm" id="btnCreateLure">Create Lure</button>
     </div>
     <div class="section-body">
       <div class="table-wrap">
@@ -319,7 +196,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>Create Lure</h3>
-        <button class="close-btn" onclick="closeLureModal()">×</button>
+        <button class="close-btn" id="btnCloseLureModal">×</button>
       </div>
       <div class="modal-body">
         <form id="lureForm">
@@ -342,8 +219,8 @@
         </form>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="closeLureModal()">Cancel</button>
-        <button class="btn btn-primary" onclick="submitLure()">Create</button>
+        <button class="btn btn-secondary" id="btnCancelLure">Cancel</button>
+        <button class="btn btn-primary" id="btnSubmitLure">Create</button>
       </div>
     </div>
   </div>
@@ -352,7 +229,7 @@
   <section id="section-campaigns" class="section hidden">
     <div class="section-header">
       <h2>📢 Campaign Management</h2>
-      <button class="btn btn-primary btn-sm" onclick="openCampaignModal()">Create Campaign</button>
+      <button class="btn btn-primary btn-sm" id="btnCreateCampaign">Create Campaign</button>
     </div>
     <div class="section-body">
       <div class="table-wrap">
@@ -380,7 +257,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>Create Campaign</h3>
-        <button class="close-btn" onclick="closeCampaignModal()">×</button>
+        <button class="close-btn" id="btnCloseCampaignModal">×</button>
       </div>
       <div class="modal-body">
         <form id="campaignForm">
@@ -403,8 +280,8 @@
         </form>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="closeCampaignModal()">Cancel</button>
-        <button class="btn btn-primary" onclick="submitCampaign()">Create</button>
+        <button class="btn btn-secondary" id="btnCancelCampaign">Cancel</button>
+        <button class="btn btn-primary" id="btnSubmitCampaign">Create</button>
       </div>
     </div>
   </div>
@@ -421,10 +298,10 @@
           </select>
         </div>
         <div class="export-buttons">
-          <button class="btn btn-sm btn-secondary" onclick="exportSessions('json')">Export JSON</button>
-          <button class="btn btn-sm btn-secondary" onclick="exportSessions('csv')">Export CSV</button>
+          <button class="btn btn-sm btn-secondary" id="btnExportJSON">Export JSON</button>
+          <button class="btn btn-sm btn-secondary" id="btnExportCSV">Export CSV</button>
         </div>
-        <button class="btn btn-sm btn-secondary" onclick="loadSessions()">Refresh</button>
+        <button class="btn btn-sm btn-secondary" id="btnRefreshSessions">Refresh</button>
       </div>
     </div>
     <div class="section-body">
@@ -446,7 +323,7 @@
           <tbody></tbody>
         </table>
       </div>
-      <div id="sessionPagination" style="display: flex; justify-content: center; gap: 0.5rem; margin-top: 1rem;"></div>
+      <div id="sessionPagination"></div>
       <div class="empty-state hidden" id="sessionsEmpty">No session records found.</div>
     </div>
   </section>
@@ -456,13 +333,11 @@
     <div class="modal-content" style="max-width: 800px;">
       <div class="modal-header">
         <h3>Session Record Details</h3>
-        <button class="close-btn" onclick="closeSessionDetailModal()">×</button>
+        <button class="close-btn" id="btnCloseSessionDetail">×</button>
       </div>
-      <div class="modal-body detail-view" id="sessionDetailBody">
-        <!-- JSON-like detail rendered here -->
-      </div>
+      <div class="modal-body detail-view" id="sessionDetailBody"></div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="closeSessionDetailModal()">Close</button>
+        <button class="btn btn-secondary" id="btnCloseSessionDetailFooter">Close</button>
       </div>
     </div>
   </div>
@@ -522,7 +397,7 @@
               <input type="number" id="cfgDNSPort">
             </div>
           </div>
-          <button class="btn btn-primary" onclick="saveNetworkConfig()">Save Network</button>
+          <button class="btn btn-primary" id="btnSaveNetwork">Save Network</button>
         </div>
       </div>
 
@@ -545,7 +420,7 @@
               <input type="checkbox" id="cfgAutoCert" style="width: auto;">
             </div>
           </div>
-          <button class="btn btn-primary" onclick="saveGeneralConfig()">Save General</button>
+          <button class="btn btn-primary" id="btnSaveGeneral">Save General</button>
         </div>
       </div>
     </div>
@@ -598,23 +473,49 @@ async function api(path, opts = {}) {
   return res.json();
 }
 
+// --- Auth check ---
+async function checkAuth() {
+  try {
+    const me = await api('/api/auth/me');
+    if (!me) return false;
+    document.getElementById('userInfo').textContent = me.username + ' (' + me.role + ')';
+    return true;
+  } catch (e) {
+    window.location.href = '/login.html';
+    return false;
+  }
+}
+
 // --- Navigation ---
-document.querySelectorAll('.nav-link').forEach(link => {
-  link.addEventListener('click', (e) => {
-    e.preventDefault();
-    const section = link.dataset.section;
-    switchSection(section);
+function setupNavigation() {
+  document.querySelectorAll('.nav-link').forEach(link => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      const section = link.dataset.section;
+      switchSection(section);
+    });
   });
-});
+}
 
 function switchSection(section) {
   document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
   document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
-  document.querySelector('.nav-link[data-section="' + section + '"]').classList.add('active');
-  document.getElementById('section-' + section).classList.remove('hidden');
+  const activeLink = document.querySelector('.nav-link[data-section="' + section + '"]');
+  if (activeLink) activeLink.classList.add('active');
+  const activeSection = document.getElementById('section-' + section);
+  if (activeSection) activeSection.classList.remove('hidden');
   document.getElementById('pageTitle').textContent = section.charAt(0).toUpperCase() + section.slice(1);
   currentSection = section;
-  if (autoRefreshInterval) clearInterval(autoRefreshInterval);
+
+  if (autoRefreshInterval) {
+    clearInterval(autoRefreshInterval);
+    autoRefreshInterval = null;
+    const indicator = document.getElementById('refreshIndicator');
+    const dot = indicator.querySelector('.dot');
+    dot.classList.add('off');
+    indicator.querySelector('span:last-child').textContent = 'Auto-refresh: off';
+  }
+
   if (section === 'dashboard') {
     loadDashboard();
     startAutoRefresh();
@@ -643,39 +544,25 @@ function startAutoRefresh() {
   autoRefreshInterval = setInterval(loadDashboard, 15000);
 }
 
-function stopAutoRefresh() {
-  if (autoRefreshInterval) {
-    clearInterval(autoRefreshInterval);
-    autoRefreshInterval = null;
-    const indicator = document.getElementById('refreshIndicator');
-    const dot = indicator.querySelector('.dot');
-    dot.classList.add('off');
-    indicator.querySelector('span:last-child').textContent = 'Auto-refresh: off';
-  }
-}
-
 // --- Theme ---
-const themeToggle = document.getElementById('themeToggle');
-const themeIcon = document.getElementById('themeIcon');
-function applyTheme(theme) {
-  document.documentElement.setAttribute('data-theme', theme);
-  themeIcon.textContent = theme === 'dark' ? '☀️' : '🌙';
-}
-themeToggle.addEventListener('click', () => {
-  const current = document.documentElement.getAttribute('data-theme');
-  const next = current === 'dark' ? 'light' : 'dark';
-  applyTheme(next);
-  localStorage.setItem('theme', next);
-});
-const savedTheme = localStorage.getItem('theme') || 'light';
-applyTheme(savedTheme);
+function setupTheme() {
+  const themeToggle = document.getElementById('themeToggle');
+  const themeIcon = document.getElementById('themeIcon');
 
-// --- User info ---
-async function loadUserInfo() {
-  const me = await api('/api/auth/me');
-  if (me) {
-    document.getElementById('userInfo').textContent = me.username + ' (' + me.role + ')';
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    themeIcon.textContent = theme === 'dark' ? '☀️' : '🌙';
   }
+
+  themeToggle.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    localStorage.setItem('theme', next);
+  });
+
+  const savedTheme = localStorage.getItem('theme') || 'light';
+  applyTheme(savedTheme);
 }
 
 // --- Dashboard ---
@@ -700,14 +587,6 @@ async function loadDashboard() {
   } catch (err) {
     showAlert(err.message);
   }
-}
-
-function refreshDashboard() {
-  const btn = document.querySelector('button[onclick="refreshDashboard()"]');
-  const orig = btn.textContent;
-  btn.textContent = '⟳';
-  setTimeout(() => { btn.textContent = orig; }, 600);
-  loadDashboard();
 }
 
 function renderTimeseriesChart(points) {
@@ -821,10 +700,24 @@ async function loadPhishlets() {
         '<td><span class="badge ' + (p.hidden ? 'badge-hidden' : '') + '">' + (p.hidden ? 'Yes' : 'No') + '</span></td>' +
         '<td>' + formatDate(p.created_at) + '</td>' +
         '<td><div class="phishlet-actions">' +
-        '<button class="btn btn-sm btn-secondary" onclick="togglePhishletHidden('' + p.id + '', ' + !p.hidden + ')">' + (p.hidden ? 'Show' : 'Hide') + '</button>' +
-        '<button class="btn btn-sm btn-danger" onclick="deletePhishlet('' + p.id + '')">Delete</button>' +
+        '<button class="btn btn-sm btn-secondary" data-action="toggle-hidden" data-id="' + p.id + '" data-hidden="' + p.hidden + '">' + (p.hidden ? 'Show' : 'Hide') + '</button>' +
+        '<button class="btn btn-sm btn-danger" data-action="delete" data-id="' + p.id + '">Delete</button>' +
         '</div></td>';
       tbody.appendChild(tr);
+    });
+
+    // Attach event listeners for phishlet actions
+    tbody.querySelectorAll('[data-action="toggle-hidden"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.id;
+        const hidden = btn.dataset.hidden === 'true';
+        togglePhishletHidden(id, !hidden);
+      });
+    });
+    tbody.querySelectorAll('[data-action="delete"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        deletePhishlet(btn.dataset.id);
+      });
     });
   } catch (err) {
     showAlert(err.message);
@@ -899,8 +792,14 @@ async function loadLures() {
         '<td>' + escapeHtml(l.hostname) + '</td>' +
         '<td>' + escapeHtml(l.redirect_url) + '</td>' +
         '<td>' + formatDate(l.created_at) + '</td>' +
-        '<td><button class="btn btn-sm btn-danger" onclick="deleteLure('' + l.id + '')">Delete</button></td>';
+        '<td><button class="btn btn-sm btn-danger" data-action="delete-lure" data-id="' + l.id + '">Delete</button></td>';
       tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll('[data-action="delete-lure"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        deleteLure(btn.dataset.id);
+      });
     });
   } catch (err) {
     showAlert(err.message);
@@ -1064,8 +963,14 @@ async function loadSessions() {
           '<td>' + escapeHtml(rec.remote_ip) + '</td>' +
           '<td>' + escapeHtml(rec.user_agent) + '</td>' +
           '<td>' + formatDate(rec.created_at) + '</td>' +
-          '<td><button class="btn btn-sm btn-secondary" onclick="openSessionDetail('' + rec.id + '')">View</button></td>';
+          '<td><button class="btn btn-sm btn-secondary" data-action="view-session" data-id="' + rec.id + '">View</button></td>';
         tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll('[data-action="view-session"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          openSessionDetail(btn.dataset.id);
+        });
       });
     }
 
@@ -1086,10 +991,10 @@ function renderPagination(total, displayed, offset, limit) {
   prevBtn.className = 'btn btn-sm btn-secondary';
   prevBtn.textContent = 'Prev';
   prevBtn.disabled = currentPage <= 1;
-  prevBtn.onclick = () => {
+  prevBtn.addEventListener('click', () => {
     sessionPageOffset = Math.max(0, sessionPageOffset - sessionPageLimit);
     loadSessions();
-  };
+  });
   container.appendChild(prevBtn);
 
   const info = document.createElement('span');
@@ -1102,10 +1007,10 @@ function renderPagination(total, displayed, offset, limit) {
   nextBtn.className = 'btn btn-sm btn-secondary';
   nextBtn.textContent = 'Next';
   nextBtn.disabled = currentPage >= pages;
-  nextBtn.onclick = () => {
+  nextBtn.addEventListener('click', () => {
     sessionPageOffset = sessionPageOffset + sessionPageLimit;
     loadSessions();
-  };
+  });
   container.appendChild(nextBtn);
 }
 
@@ -1265,13 +1170,59 @@ function formatDate(iso) {
   }
 }
 
+// --- Modal close handlers ---
+function setupModalHandlers() {
+  document.getElementById('btnClosePhishletModal').addEventListener('click', closePhishletModal);
+  document.getElementById('btnCancelPhishlet').addEventListener('click', closePhishletModal);
+  document.getElementById('btnSubmitPhishlet').addEventListener('click', submitPhishlet);
+
+  document.getElementById('btnCloseLureModal').addEventListener('click', closeLureModal);
+  document.getElementById('btnCancelLure').addEventListener('click', closeLureModal);
+  document.getElementById('btnSubmitLure').addEventListener('click', submitLure);
+
+  document.getElementById('btnCloseCampaignModal').addEventListener('click', closeCampaignModal);
+  document.getElementById('btnCancelCampaign').addEventListener('click', closeCampaignModal);
+  document.getElementById('btnSubmitCampaign').addEventListener('click', submitCampaign);
+
+  document.getElementById('btnCloseSessionDetail').addEventListener('click', closeSessionDetailModal);
+  document.getElementById('btnCloseSessionDetailFooter').addEventListener('click', closeSessionDetailModal);
+
+  document.getElementById('btnExportJSON').addEventListener('click', () => exportSessions('json'));
+  document.getElementById('btnExportCSV').addEventListener('click', () => exportSessions('csv'));
+  document.getElementById('btnRefreshSessions').addEventListener('click', loadSessions);
+  document.getElementById('btnRefreshDashboard').addEventListener('click', () => {
+    const btn = document.getElementById('btnRefreshDashboard');
+    const orig = btn.textContent;
+    btn.textContent = '⟳';
+    setTimeout(() => { btn.textContent = orig; }, 600);
+    loadDashboard();
+  });
+
+  document.getElementById('btnCreatePhishlet').addEventListener('click', openPhishletModal);
+  document.getElementById('btnCreateLure').addEventListener('click', openLureModal);
+  document.getElementById('btnCreateCampaign').addEventListener('click', openCampaignModal);
+  document.getElementById('btnSaveNetwork').addEventListener('click', saveNetworkConfig);
+  document.getElementById('btnSaveGeneral').addEventListener('click', saveGeneralConfig);
+
+  // Close modal when clicking outside
+  document.querySelectorAll('.modal').forEach(modal => {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        modal.classList.remove('open');
+      }
+    });
+  });
+}
+
 // --- Init ---
 async function init() {
-  const setupRequired = await api('/api/auth/status');
-  if (setupRequired && setupRequired.setup_required) {
-    // show setup - for now just allow register
-  }
-  await loadUserInfo();
+  setupNavigation();
+  setupTheme();
+  setupModalHandlers();
+
+  const authenticated = await checkAuth();
+  if (!authenticated) return;
+
   loadDashboard();
   startAutoRefresh();
 }
