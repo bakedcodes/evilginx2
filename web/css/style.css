@@ -82,7 +82,6 @@ textarea:focus {
   border-color: var(--primary);
 }
 
-/* Layout */
 .sidebar {
   position: fixed;
   top: 0;
@@ -184,7 +183,6 @@ textarea:focus {
   color: var(--text-muted);
 }
 
-/* Buttons */
 .btn {
   padding: 0.625rem 1rem;
   border: none;
@@ -232,7 +230,6 @@ textarea:focus {
   font-size: 0.875rem;
 }
 
-/* Stat Cards */
 .stat-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -265,7 +262,6 @@ textarea:focus {
   opacity: 0.7;
 }
 
-/* Sections */
 .section {
   background: var(--card);
   border: 1px solid var(--border);
@@ -299,7 +295,6 @@ textarea:focus {
   padding: 1.25rem;
 }
 
-/* Tables */
 .table-wrap {
   overflow-x: auto;
 }
@@ -377,7 +372,6 @@ tr:hover {
   font-weight: 600;
 }
 
-/* Forms */
 .form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -397,7 +391,6 @@ tr:hover {
   color: var(--text-muted);
 }
 
-/* Modals */
 .modal {
   position: fixed;
   top: 0;
@@ -467,7 +460,6 @@ tr:hover {
   color: var(--text);
 }
 
-/* Detail View */
 .detail-view {
   background: var(--card);
   border: 1px solid var(--border);
@@ -511,7 +503,6 @@ tr:hover {
   word-break: break-all;
 }
 
-/* Toolbar & Search */
 .search-bar {
   display: flex;
   gap: 0.5rem;
@@ -569,7 +560,6 @@ tr:hover {
   color: var(--text-muted);
 }
 
-/* Charts */
 .canvas-wrap {
   position: relative;
   height: 200px;
@@ -608,7 +598,6 @@ canvas {
   text-align: center;
 }
 
-/* Alerts */
 .alert {
   padding: 0.75rem 1rem;
   border-radius: 6px;
@@ -641,18 +630,15 @@ canvas {
   border-color: #166534;
 }
 
-/* Hidden utility */
 .hidden {
   display: none !important;
 }
 
-/* Phishlet actions */
 .phishlet-actions {
   display: flex;
   gap: 0.4rem;
 }
 
-/* Pagination */
 #sessionPagination {
   display: flex;
   justify-content: center;
@@ -660,7 +646,6 @@ canvas {
   margin-top: 1rem;
 }
 
-/* Responsive */
 @media (max-width: 768px) {
   .main {
     margin-left: 0;
@@ -677,7 +662,6 @@ canvas {
   }
 }
 
-/* Login Page */
 .login-page {
   display: flex;
   align-items: center;
