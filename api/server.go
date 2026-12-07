@@ -78,8 +78,13 @@ func NewServer(addr, usersPath string) (*Server, error) {
 	mux.HandleFunc("GET /api/health", server.health)
 
 	// Static file server with auth middleware for HTML pages
-	fileServer := http.FileServer(http.Dir("./web"))
-	mux.Handle("/", server.requireAuthHTML(fileServer))
+fileServer := http.FileServer(http.Dir("./web"))
+
+// Serve CSS without authentication
+mux.Handle("/css/", fileServer)
+
+// Protect all other web files with authentication
+mux.Handle("/", server.requireAuthHTML(fileServer))
 
 	server.http = &http.Server{
 		Addr:              addr,
