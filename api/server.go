@@ -103,7 +103,6 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		// Allow inline styles and same-origin scripts for the control panel
 		w.Header().Set(
 			"Content-Security-Policy",
 			"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'",
@@ -117,16 +116,13 @@ func (s *Server) requireAuthHTML(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Allow login page and auth status without authentication
 		if r.URL.Path == "/login.html" || r.URL.Path == "/" {
-			// Check if already authenticated
 			cookie, err := r.Cookie(sessionCookieName)
 			if err == nil && cookie.Value != "" {
 				if _, valid := s.store.GetSession(cookie.Value); valid {
-					// Already authenticated, redirect to dashboard
 					http.Redirect(w, r, "/index.html", http.StatusFound)
 					return
 				}
 			}
-			// Serve login page
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -144,7 +140,6 @@ func (s *Server) requireAuthHTML(next http.Handler) http.Handler {
 			return
 		}
 
-		// CSRF check for state-changing methods
 		if r.Method == http.MethodPost || r.Method == http.MethodPut ||
 			r.Method == http.MethodPatch || r.Method == http.MethodDelete {
 			csrfCookie, err := r.Cookie(csrfCookieName)
@@ -673,4 +668,3 @@ func writeCSV(w io.Writer, records [][]string) error {
 	}
 	return nil
 }
-
