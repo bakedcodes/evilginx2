@@ -34,7 +34,6 @@
 
   <div id="alert" class="alert alert-error"></div>
 
-  <!-- Dashboard -->
   <section id="section-dashboard" class="section">
     <div class="section-header">
       <h2>📊 Dashboard</h2>
@@ -112,7 +111,6 @@
     </div>
   </section>
 
-  <!-- Phishlets -->
   <section id="section-phishlets" class="section hidden">
     <div class="section-header">
       <h2>🎯 Phishlet Management</h2>
@@ -138,7 +136,6 @@
     </div>
   </section>
 
-  <!-- Phishlet Modal -->
   <div class="modal" id="phishletModal">
     <div class="modal-content">
       <div class="modal-header">
@@ -164,7 +161,6 @@
     </div>
   </div>
 
-  <!-- Lures -->
   <section id="section-lures" class="section hidden">
     <div class="section-header">
       <h2>🪝 Lure Management</h2>
@@ -191,7 +187,6 @@
     </div>
   </section>
 
-  <!-- Lure Modal -->
   <div class="modal" id="lureModal">
     <div class="modal-content">
       <div class="modal-header">
@@ -225,7 +220,6 @@
     </div>
   </div>
 
-  <!-- Campaigns -->
   <section id="section-campaigns" class="section hidden">
     <div class="section-header">
       <h2>📢 Campaign Management</h2>
@@ -252,7 +246,6 @@
     </div>
   </section>
 
-  <!-- Campaign Modal -->
   <div class="modal" id="campaignModal">
     <div class="modal-content">
       <div class="modal-header">
@@ -286,7 +279,6 @@
     </div>
   </div>
 
-  <!-- Sessions -->
   <section id="section-sessions" class="section hidden">
     <div class="section-header">
       <h2>👥 Visitor & Session Monitoring</h2>
@@ -328,7 +320,6 @@
     </div>
   </section>
 
-  <!-- Session Detail View -->
   <div class="modal" id="sessionDetailModal">
     <div class="modal-content" style="max-width: 800px;">
       <div class="modal-header">
@@ -342,7 +333,6 @@
     </div>
   </div>
 
-  <!-- Audit Log -->
   <section id="section-audit" class="section hidden">
     <div class="section-header">
       <h2>📜 Audit Logging</h2>
@@ -364,7 +354,6 @@
     </div>
   </section>
 
-  <!-- Settings / Config -->
   <section id="section-settings" class="section hidden">
     <div class="section-header">
       <h2>⚙️ Settings</h2>
@@ -434,7 +423,6 @@ let currentSection = 'dashboard';
 let sessionPageOffset = 0;
 let sessionPageLimit = 50;
 
-// --- Auth helpers ---
 function getCookie(name) {
   const v = document.cookie.match('(^|;)\s*' + name + '\s*=([^;]+)');
   return v ? decodeURIComponent(v[2]) : null;
@@ -473,7 +461,6 @@ async function api(path, opts = {}) {
   return res.json();
 }
 
-// --- Auth check ---
 async function checkAuth() {
   try {
     const me = await api('/api/auth/me');
@@ -486,7 +473,6 @@ async function checkAuth() {
   }
 }
 
-// --- Navigation ---
 function setupNavigation() {
   document.querySelectorAll('.nav-link').forEach(link => {
     link.addEventListener('click', (e) => {
@@ -544,7 +530,6 @@ function startAutoRefresh() {
   autoRefreshInterval = setInterval(loadDashboard, 15000);
 }
 
-// --- Theme ---
 function setupTheme() {
   const themeToggle = document.getElementById('themeToggle');
   const themeIcon = document.getElementById('themeIcon');
@@ -565,7 +550,6 @@ function setupTheme() {
   applyTheme(savedTheme);
 }
 
-// --- Dashboard ---
 async function loadDashboard() {
   try {
     const [stats, timeseries, phishletStats] = await Promise.all([
@@ -678,7 +662,6 @@ function renderPhishletChart(stats) {
   document.getElementById('phishletLegend').innerHTML = legend;
 }
 
-// --- Phishlets ---
 async function loadPhishlets() {
   try {
     const phishlets = await api('/api/phishlets');
@@ -706,7 +689,6 @@ async function loadPhishlets() {
       tbody.appendChild(tr);
     });
 
-    // Attach event listeners for phishlet actions
     tbody.querySelectorAll('[data-action="toggle-hidden"]').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.id;
@@ -770,7 +752,6 @@ async function togglePhishletHidden(id, hidden) {
   }
 }
 
-// --- Lures ---
 async function loadLures() {
   try {
     const lures = await api('/api/lures');
@@ -860,7 +841,6 @@ async function deleteLure(id) {
   }
 }
 
-// --- Campaigns ---
 async function loadCampaigns() {
   try {
     const campaigns = await api('/api/campaigns');
@@ -915,7 +895,6 @@ async function submitCampaign() {
   }
 }
 
-// --- Sessions ---
 async function loadSessions() {
   try {
     const search = document.getElementById('sessionSearch').value;
@@ -933,7 +912,6 @@ async function loadSessions() {
     const empty = document.getElementById('sessionsEmpty');
     tbody.innerHTML = '';
 
-    // populate phishlet filter
     const phishletSelect = document.getElementById('sessionPhishletFilter');
     const currentValue = phishletSelect.value;
     phishletSelect.innerHTML = '<option value="">All Phishlets</option>';
@@ -1072,7 +1050,6 @@ async function exportSessions(format) {
   }
 }
 
-// --- Audit ---
 async function loadAudit() {
   try {
     const audit = await api('/api/audit');
@@ -1093,7 +1070,6 @@ async function loadAudit() {
   }
 }
 
-// --- Config ---
 async function loadConfig() {
   try {
     const [network, general] = await Promise.all([
@@ -1150,7 +1126,6 @@ async function saveGeneralConfig() {
   }
 }
 
-// --- Utils ---
 function escapeHtml(text) {
   if (text == null) return '';
   return String(text)
@@ -1170,7 +1145,6 @@ function formatDate(iso) {
   }
 }
 
-// --- Modal close handlers ---
 function setupModalHandlers() {
   document.getElementById('btnClosePhishletModal').addEventListener('click', closePhishletModal);
   document.getElementById('btnCancelPhishlet').addEventListener('click', closePhishletModal);
@@ -1204,7 +1178,6 @@ function setupModalHandlers() {
   document.getElementById('btnSaveNetwork').addEventListener('click', saveNetworkConfig);
   document.getElementById('btnSaveGeneral').addEventListener('click', saveGeneralConfig);
 
-  // Close modal when clicking outside
   document.querySelectorAll('.modal').forEach(modal => {
     modal.addEventListener('click', (e) => {
       if (e.target === modal) {
@@ -1214,7 +1187,6 @@ function setupModalHandlers() {
   });
 }
 
-// --- Init ---
 async function init() {
   setupNavigation();
   setupTheme();
