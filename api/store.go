@@ -66,8 +66,6 @@ type Metrics struct {
 	LastEventAt         time.Time `json:"last_event_at,omitempty"`
 }
 
-// ============ Dashboard Statistics ============
-
 type DashboardStats struct {
 	TotalVisits     int `json:"total_visits"`
 	ValidLogins     int `json:"valid_logins"`
@@ -96,13 +94,11 @@ type DashboardData struct {
 	DisplayedRecord int                      `json:"displayed_record_count"`
 }
 
-// ============ Phishlet Management ============
-
 type Phishlet struct {
 	ID        string    `json:"id"`
 	Name      string    `json:"name"`
 	Hostname  string    `json:"hostname"`
-	Status    string    `json:"status"` // enabled, disabled
+	Status    string    `json:"status"`
 	Hidden    bool      `json:"hidden"`
 	CreatedAt time.Time `json:"created_at"`
 }
@@ -111,8 +107,6 @@ type CreatePhishletRequest struct {
 	Name     string `json:"name"`
 	Hostname string `json:"hostname"`
 }
-
-// ============ Lure Management ============
 
 type Lure struct {
 	ID         string    `json:"id"`
@@ -129,8 +123,6 @@ type CreateLureRequest struct {
 	Hostname    string `json:"hostname"`
 	RedirectURL string `json:"redirect_url"`
 }
-
-// ============ Campaign Management ============
 
 type Campaign struct {
 	ID        string         `json:"id"`
@@ -153,15 +145,13 @@ type CreateCampaignRequest struct {
 	URL    string `json:"url"`
 }
 
-// ============ Session / Visitor Records ============
-
 type SessionRecord struct {
 	ID           string            `json:"id"`
 	PhishletID   string            `json:"phishlet_id"`
 	SessionID    string            `json:"session_id"`
 	Username     string            `json:"username"`
 	LoginURL     string            `json:"login_url"`
-	AuthStatus   string            `json:"auth_status"` // valid, invalid
+	AuthStatus   string            `json:"auth_status"`
 	UserAgent    string            `json:"user_agent"`
 	RemoteIP     string            `json:"remote_ip"`
 	CreatedAt    time.Time         `json:"created_at"`
@@ -193,8 +183,6 @@ type SessionListResponse struct {
 	Displayed int            `json:"displayed"`
 }
 
-// ============ Configuration ============
-
 type NetworkConfig struct {
 	ExternalIP string `json:"external_ip"`
 	BindIP     string `json:"bind_ip"`
@@ -214,31 +202,25 @@ type ConfigUpdateRequest struct {
 	General *GeneralConfig  `json:"general,omitempty"`
 }
 
-// ============ Store ============
-
 type Store struct {
-	mu         sync.RWMutex
-	usersPath  string
-	users      map[string]*User
-	sessions   map[string]*Session
-	loginTries map[string][]time.Time
-	audit      []AuditEvent
-	metrics    Metrics
-
-	// Dashboard / management state
-	dashboardStats    DashboardStats
+	mu              sync.RWMutex
+	usersPath       string
+	users           map[string]*User
+	sessions        map[string]*Session
+	loginTries      map[string][]time.Time
+	audit           []AuditEvent
+	metrics         Metrics
+	dashboardStats  DashboardStats
 	sessionTimeseries []SessionTimeseriesPoint
-	phishletStats     []PhishletStat
-	displayedRecord   int
-
-	phishlets    map[string]*Phishlet
-	lures        map[string]*Lure
-	campaigns    map[string]*Campaign
-	sessionRecords []SessionRecord
-
-	networkConfig  *NetworkConfig
-	generalConfig  *GeneralConfig
-	configPath     string
+	phishletStats   []PhishletStat
+	displayedRecord int
+	phishlets       map[string]*Phishlet
+	lures           map[string]*Lure
+	campaigns       map[string]*Campaign
+	sessionRecords  []SessionRecord
+	networkConfig   *NetworkConfig
+	generalConfig   *GeneralConfig
+	configPath      string
 }
 
 func NewStore(usersPath string) (*Store, error) {
@@ -364,8 +346,6 @@ func (s *Store) saveConfig() error {
 
 	return os.Rename(tempPath, s.configPath)
 }
-
-// ============ Existing methods ============
 
 func (s *Store) HasUsers() bool {
 	s.mu.RLock()
@@ -568,8 +548,6 @@ func (s *Store) GetMetrics() Metrics {
 	return s.metrics
 }
 
-// ============ Dashboard Methods ============
-
 func (s *Store) GetDashboardData() DashboardData {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -659,8 +637,6 @@ func (s *Store) SetDisplayedRecord(count int) {
 	defer s.mu.Unlock()
 	s.displayedRecord = count
 }
-
-// ============ Phishlet Methods ============
 
 func (s *Store) CreatePhishlet(name, hostname string) (*Phishlet, error) {
 	s.mu.Lock()
@@ -752,8 +728,6 @@ func (s *Store) TogglePhishletHidden(id string, hidden bool) error {
 	return nil
 }
 
-// ============ Lure Methods ============
-
 func (s *Store) CreateLure(phishletID, path, hostname, redirectURL string) (*Lure, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -797,8 +771,6 @@ func (s *Store) DeleteLure(id string) error {
 	return nil
 }
 
-// ============ Campaign Methods ============
-
 func (s *Store) CreateCampaign(name, status, url string) (*Campaign, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -827,8 +799,6 @@ func (s *Store) GetCampaigns() []*Campaign {
 	})
 	return result
 }
-
-// ============ Session Record Methods ============
 
 func (s *Store) AddSessionRecord(rec SessionRecord) {
 	s.mu.Lock()
@@ -927,8 +897,6 @@ func (s *Store) ExportSessions(format string) ([]byte, error) {
 	return []byte(strings.Join(lines, "\n")), nil
 }
 
-// ============ Config Methods ============
-
 func (s *Store) GetNetworkConfig() *NetworkConfig {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -954,8 +922,6 @@ func (s *Store) UpdateConfig(req ConfigUpdateRequest) error {
 
 	return s.saveConfig()
 }
-
-// ============ Helpers ============
 
 func generateID() string {
 	bytes := make([]byte, 16)
