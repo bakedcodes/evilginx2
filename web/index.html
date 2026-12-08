@@ -3,237 +3,1202 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Virtualtech Control Panel - Login</title>
+<title>Evilginx2 Control Panel</title>
 <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
-<div class="login-page">
-  <div class="login-card">
-    <h2>Virtualtech Control Panel</h2>
-    <div id="loginAlert" class="alert alert-error" role="alert" aria-live="polite"></div>
-
-    <div id="setupNotice" class="setup-notice" style="display:none;">
-      No administrator account has been created yet. Please register below.
-    </div>
-
-    <form id="loginForm" class="login-form">
-      <div class="form-group">
-        <label for="loginUsername">Username</label>
-        <input type="text" id="loginUsername" name="username" required
-               autocomplete="username" maxlength="64">
-      </div>
-      <div class="form-group">
-        <label for="loginPassword">Password</label>
-        <input type="password" id="loginPassword" name="password" required
-               autocomplete="current-password">
-      </div>
-      <button type="submit" class="btn btn-primary" id="loginBtn">Sign In</button>
-    </form>
-
-    <div id="registerSection" style="display:none; margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1rem;">
-      <h3 style="font-size: 1rem; margin-bottom: 1rem; color: var(--text-muted);">Create Administrator Account</h3>
-      <form id="registerForm" class="login-form">
-        <div class="form-group">
-          <label for="regUsername">Username (3-64 chars)</label>
-          <input type="text" id="regUsername" name="username" required
-                 minlength="3" maxlength="64" autocomplete="username">
-        </div>
-        <div class="form-group">
-          <label for="regPassword">Password (12-72 bytes)</label>
-          <input type="password" id="regPassword" name="password" required
-                 minlength="12" autocomplete="new-password">
-        </div>
-        <div class="form-group">
-          <label for="regConfirmPassword">Confirm Password</label>
-          <input type="password" id="regConfirmPassword" name="confirm_password"
-                 required minlength="12" autocomplete="new-password">
-        </div>
-        <button type="submit" class="btn btn-primary" id="regBtn">Create Account</button>
-        <button type="button" class="btn btn-secondary" id="showLoginBtn">Back to Login</button>
-      </form>
-    </div>
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-header">🎣 Evilginx2</div>
+  <nav>
+    <a href="#" class="nav-link active" data-section="dashboard"><span class="nav-icon">📊</span> Dashboard</a>
+    <a href="#" class="nav-link" data-section="phishlets"><span class="nav-icon">🎯</span> Phishlets</a>
+    <a href="#" class="nav-link" data-section="lures"><span class="nav-icon">🪝</span> Lures</a>
+    <a href="#" class="nav-link" data-section="campaigns"><span class="nav-icon">📢</span> Campaigns</a>
+    <a href="#" class="nav-link" data-section="sessions"><span class="nav-icon">👥</span> Sessions</a>
+    <a href="#" class="nav-link" data-section="audit"><span class="nav-icon">📜</span> Audit Log</a>
+    <a href="#" class="nav-link" data-section="settings"><span class="nav-icon">⚙️</span> Settings</a>
+  </nav>
+  <div class="sidebar-footer">
+    <button class="theme-toggle" id="themeToggle">
+      <span>Dark Mode</span>
+      <span id="themeIcon">🌙</span>
+    </button>
   </div>
 </div>
 
-<script>
-'use strict';
+<div class="main" id="main">
+  <div class="header">
+    <h1 id="pageTitle">Dashboard</h1>
+    <div class="user-info" id="userInfo"></div>
+  </div>
 
-const API = '/api';
+  <div id="alert" class="alert alert-error"></div>
+
+  <section id="section-dashboard" class="section">
+    <div class="section-header">
+      <h2>📊 Dashboard</h2>
+      <div class="toolbar">
+        <button class="btn btn-sm btn-secondary" id="btnRefreshDashboard">Refresh</button>
+        <div class="refresh-indicator" id="refreshIndicator">
+          <span class="dot off"></span>
+          <span>Auto-refresh: off</span>
+        </div>
+      </div>
+    </div>
+    <div class="section-body">
+      <div class="stat-cards">
+        <div class="stat-card">
+          <div class="icon">👁️</div>
+          <div>
+            <div class="value" id="statTotalVisits">0</div>
+            <div class="label">Total Visits</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="icon">✅</div>
+          <div>
+            <div class="value" id="statValidLogins">0</div>
+            <div class="label">Valid Logins</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="icon">❌</div>
+          <div>
+            <div class="value" id="statInvalidLogins">0</div>
+            <div class="label">Invalid Logins</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="icon">🔐</div>
+          <div>
+            <div class="value" id="statTotalSessions">0</div>
+            <div class="label">Total Sessions</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="icon">🎯</div>
+          <div>
+            <div class="value" id="statUniquePhishlets">0</div>
+            <div class="label">Unique Phishlets</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section" style="margin-top: 1.5rem; border: none;">
+        <div class="section-header" style="background: transparent; border: none;">
+          <h2>Activity Trends</h2>
+        </div>
+        <div class="section-body" style="padding-top: 0.5rem;">
+          <div class="canvas-wrap">
+            <canvas id="timeseriesChart"></canvas>
+          </div>
+          <div class="chart-legend" id="timeseriesLegend"></div>
+        </div>
+      </div>
+
+      <div class="section" style="margin-top: 1.5rem; border: none;">
+        <div class="section-header" style="background: transparent; border: none;">
+          <h2>Phishlet Distribution</h2>
+          <div style="font-size: 0.875rem; color: var(--text-muted);">Displayed record count: <span id="displayedRecordCount">0</span></div>
+        </div>
+        <div class="section-body" style="padding-top: 0.5rem;">
+          <div class="canvas-wrap">
+            <canvas id="phishletChart"></canvas>
+          </div>
+          <div class="chart-legend" id="phishletLegend"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="section-phishlets" class="section hidden">
+    <div class="section-header">
+      <h2>🎯 Phishlet Management</h2>
+      <button class="btn btn-primary btn-sm" id="btnCreatePhishlet">Create Phishlet</button>
+    </div>
+    <div class="section-body">
+      <div class="table-wrap">
+        <table id="phishletsTable">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Hostname</th>
+              <th>Status</th>
+              <th>Hidden</th>
+              <th>Created</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="empty-state hidden" id="phishletsEmpty">No phishlets configured.</div>
+    </div>
+  </section>
+
+  <div class="modal" id="phishletModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Create Phishlet</h3>
+        <button class="close-btn" id="btnClosePhishletModal">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="phishletForm">
+          <div class="form-group">
+            <label>Name</label>
+            <input type="text" id="phishletName" required>
+          </div>
+          <div class="form-group">
+            <label>Hostname</label>
+            <input type="text" id="phishletHostname" placeholder="e.g. login.example.com" required>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="btnCancelPhishlet">Cancel</button>
+        <button class="btn btn-primary" id="btnSubmitPhishlet">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <section id="section-lures" class="section hidden">
+    <div class="section-header">
+      <h2>🪝 Lure Management</h2>
+      <button class="btn btn-primary btn-sm" id="btnCreateLure">Create Lure</button>
+    </div>
+    <div class="section-body">
+      <div class="table-wrap">
+        <table id="luresTable">
+          <thead>
+            <tr>
+              <th>Lure ID</th>
+              <th>Phishlet</th>
+              <th>Path</th>
+              <th>Hostname</th>
+              <th>Redirect URL</th>
+              <th>Created</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="empty-state hidden" id="luresEmpty">No lures configured.</div>
+    </div>
+  </section>
+
+  <div class="modal" id="lureModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Create Lure</h3>
+        <button class="close-btn" id="btnCloseLureModal">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="lureForm">
+          <div class="form-group">
+            <label>Phishlet</label>
+            <select id="lurePhishlet" required></select>
+          </div>
+          <div class="form-group">
+            <label>Path</label>
+            <input type="text" id="lurePath" placeholder="/login" required>
+          </div>
+          <div class="form-group">
+            <label>Hostname</label>
+            <input type="text" id="lureHostname" placeholder="Optional">
+          </div>
+          <div class="form-group">
+            <label>Redirect URL</label>
+            <input type="text" id="lureRedirectURL" placeholder="Optional redirect after capture">
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="btnCancelLure">Cancel</button>
+        <button class="btn btn-primary" id="btnSubmitLure">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <section id="section-campaigns" class="section hidden">
+    <div class="section-header">
+      <h2>📢 Campaign Management</h2>
+      <button class="btn btn-primary btn-sm" id="btnCreateCampaign">Create Campaign</button>
+    </div>
+    <div class="section-body">
+      <div class="table-wrap">
+        <table id="campaignsTable">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Status</th>
+              <th>URL</th>
+              <th>Visits</th>
+              <th>Logins</th>
+              <th>Sessions</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="empty-state hidden" id="campaignsEmpty">No campaigns configured.</div>
+    </div>
+  </section>
+
+  <div class="modal" id="campaignModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Create Campaign</h3>
+        <button class="close-btn" id="btnCloseCampaignModal">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="campaignForm">
+          <div class="form-group">
+            <label>Name</label>
+            <input type="text" id="campaignName" required>
+          </div>
+          <div class="form-group">
+            <label>Status</label>
+            <select id="campaignStatus" required>
+              <option value="active">Active</option>
+              <option value="paused">Paused</option>
+              <option value="completed">Completed</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>URL</label>
+            <input type="url" id="campaignUrl" required>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="btnCancelCampaign">Cancel</button>
+        <button class="btn btn-primary" id="btnSubmitCampaign">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <section id="section-sessions" class="section hidden">
+    <div class="section-header">
+      <h2>👥 Visitor & Session Monitoring</h2>
+      <div class="toolbar">
+        <div class="search-bar">
+          <input type="text" id="sessionSearch" placeholder="Search username, session ID, IP...">
+          <select id="sessionPhishletFilter">
+            <option value="">All Phishlets</option>
+          </select>
+        </div>
+        <div class="export-buttons">
+          <button class="btn btn-sm btn-secondary" id="btnExportJSON">Export JSON</button>
+          <button class="btn btn-sm btn-secondary" id="btnExportCSV">Export CSV</button>
+        </div>
+        <button class="btn btn-sm btn-secondary" id="btnRefreshSessions">Refresh</button>
+      </div>
+    </div>
+    <div class="section-body">
+      <div class="table-wrap">
+        <table id="sessionsTable">
+          <thead>
+            <tr>
+              <th>Username</th>
+              <th>Phishlet</th>
+              <th>Session ID</th>
+              <th>Login URL</th>
+              <th>Auth Status</th>
+              <th>Remote IP</th>
+              <th>User Agent</th>
+              <th>Created</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="sessionPagination"></div>
+      <div class="empty-state hidden" id="sessionsEmpty">No session records found.</div>
+    </div>
+  </section>
+
+  <div class="modal" id="sessionDetailModal">
+    <div class="modal-content" style="max-width: 800px;">
+      <div class="modal-header">
+        <h3>Session Record Details</h3>
+        <button class="close-btn" id="btnCloseSessionDetail">×</button>
+      </div>
+      <div class="modal-body detail-view" id="sessionDetailBody"></div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="btnCloseSessionDetailFooter">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <section id="section-audit" class="section hidden">
+    <div class="section-header">
+      <h2>📜 Audit Logging</h2>
+    </div>
+    <div class="section-body">
+      <div class="table-wrap">
+        <table id="auditTable">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>User</th>
+              <th>Action</th>
+              <th>Detail</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="section-settings" class="section hidden">
+    <div class="section-header">
+      <h2>⚙️ Settings</h2>
+    </div>
+    <div class="section-body">
+      <div class="section" style="margin-bottom: 2rem; border: none;">
+        <div class="section-header" style="background: transparent; border: none;">
+          <h3>Network Configuration</h3>
+        </div>
+        <div class="section-body" style="padding-top: 0.5rem;">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>External IP</label>
+              <input type="text" id="cfgExternalIP">
+            </div>
+            <div class="form-group">
+              <label>Bind IP</label>
+              <input type="text" id="cfgBindIP">
+            </div>
+            <div class="form-group">
+              <label>HTTPS Port</label>
+              <input type="number" id="cfgHTTPSPort">
+            </div>
+            <div class="form-group">
+              <label>HTTP Port</label>
+              <input type="number" id="cfgHTTPPort">
+            </div>
+            <div class="form-group">
+              <label>DNS Port</label>
+              <input type="number" id="cfgDNSPort">
+            </div>
+          </div>
+          <button class="btn btn-primary" id="btnSaveNetwork">Save Network</button>
+        </div>
+      </div>
+
+      <div class="section" style="border: none;">
+        <div class="section-header" style="background: transparent; border: none;">
+          <h3>General Configuration</h3>
+        </div>
+        <div class="section-body" style="padding-top: 0.5rem;">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Website URL</label>
+              <input type="url" id="cfgWebsiteURL">
+            </div>
+            <div class="form-group">
+              <label>Base Domain</label>
+              <input type="text" id="cfgBaseDomain">
+            </div>
+            <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem; height: 100%;">
+              <label style="width: 100%; margin-bottom: 0;">AutoCert</label>
+              <input type="checkbox" id="cfgAutoCert" style="width: auto;">
+            </div>
+          </div>
+          <button class="btn btn-primary" id="btnSaveGeneral">Save General</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const API = '';
+
+let autoRefreshInterval = null;
+let currentSection = 'dashboard';
+let sessionPageOffset = 0;
+let sessionPageLimit = 50;
 
 function getCookie(name) {
-  const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = document.cookie.match(
-    new RegExp('(?:^|;\\s*)' + escapedName + '=([^;]*)')
-  );
-  return match ? decodeURIComponent(match[1]) : null;
+  const v = document.cookie.match('(^|;)\s*' + name + '\s*=([^;]+)');
+  return v ? decodeURIComponent(v[2]) : null;
 }
 
-function showAlert(el, msg, type = 'error') {
+function apiHeaders() {
+  const headers = { 'Content-Type': 'application/json' };
+  const csrf = getCookie('panel_csrf');
+  if (csrf) headers['X-CSRF-Token'] = csrf;
+  return headers;
+}
+
+function showAlert(msg, type = 'error') {
+  const el = document.getElementById('alert');
   el.textContent = msg;
   el.className = 'alert alert-' + type;
   el.style.display = 'block';
-}
-
-function hideAlert(el) {
-  el.style.display = 'none';
-  el.textContent = '';
-}
-
-function errorMessage(code, fallback) {
-  const messages = {
-    invalid_username_or_password: 'Incorrect username or password.',
-    authentication_required: 'Your session is not authenticated. Please sign in.',
-    account_temporarily_locked: 'Too many failed attempts. Please wait before trying again.',
-    username_already_exists: 'That username is already in use.',
-    password_must_be_at_least_12_characters: 'Choose a password with at least 12 characters.',
-    password_must_not_exceed_72_bytes: 'The password is too long. Use no more than 72 bytes.',
-    invalid_username: 'Use a username containing 3-64 valid characters.',
-    missing_credentials: 'Enter both your username and password.'
-  };
-  return messages[code] || code || fallback;
+  setTimeout(() => { el.style.display = 'none'; }, 5000);
 }
 
 async function api(path, opts = {}) {
   const res = await fetch(API + path, {
     ...opts,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(opts.headers || {})
-    },
-    credentials: 'include'
+    headers: { ...apiHeaders(), ...(opts.headers || {}) },
+    credentials: 'include',
   });
-
-  // Read the response body before handling status codes. In particular, a
-  // login 401 means invalid credentials, not necessarily an expired session.
-  const data = res.status === 204
-    ? null
-    : await res.json().catch(() => ({}));
-
+  if (res.status === 401) {
+    window.location.href = '/login.html';
+    return null;
+  }
   if (!res.ok) {
-    const code = data && typeof data.error === 'string'
-      ? data.error
-      : (res.status === 401 ? 'authentication_required' : '');
-    throw new Error(errorMessage(code, `Request failed (${res.status})`));
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Request failed');
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+async function checkAuth() {
+  try {
+    const me = await api('/api/auth/me');
+    if (!me) return false;
+    document.getElementById('userInfo').textContent = me.username + ' (' + me.role + ')';
+    return true;
+  } catch (e) {
+    window.location.href = '/login.html';
+    return false;
+  }
+}
+
+function setupNavigation() {
+  document.querySelectorAll('.nav-link').forEach(link => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      const section = link.dataset.section;
+      switchSection(section);
+    });
+  });
+}
+
+function switchSection(section) {
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+  const activeLink = document.querySelector('.nav-link[data-section="' + section + '"]');
+  if (activeLink) activeLink.classList.add('active');
+  const activeSection = document.getElementById('section-' + section);
+  if (activeSection) activeSection.classList.remove('hidden');
+  document.getElementById('pageTitle').textContent = section.charAt(0).toUpperCase() + section.slice(1);
+  currentSection = section;
+
+  if (autoRefreshInterval) {
+    clearInterval(autoRefreshInterval);
+    autoRefreshInterval = null;
+    const indicator = document.getElementById('refreshIndicator');
+    const dot = indicator.querySelector('.dot');
+    dot.classList.add('off');
+    indicator.querySelector('span:last-child').textContent = 'Auto-refresh: off';
   }
 
-  return data;
+  if (section === 'dashboard') {
+    loadDashboard();
+    startAutoRefresh();
+  } else if (section === 'phishlets') {
+    loadPhishlets();
+  } else if (section === 'lures') {
+    loadLures();
+    loadPhishletSelect();
+  } else if (section === 'campaigns') {
+    loadCampaigns();
+  } else if (section === 'sessions') {
+    sessionPageOffset = 0;
+    loadSessions();
+  } else if (section === 'audit') {
+    loadAudit();
+  } else if (section === 'settings') {
+    loadConfig();
+  }
+}
+
+function startAutoRefresh() {
+  const indicator = document.getElementById('refreshIndicator');
+  const dot = indicator.querySelector('.dot');
+  dot.classList.remove('off');
+  indicator.querySelector('span:last-child').textContent = 'Auto-refresh: on';
+  autoRefreshInterval = setInterval(loadDashboard, 15000);
+}
+
+function setupTheme() {
+  const themeToggle = document.getElementById('themeToggle');
+  const themeIcon = document.getElementById('themeIcon');
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    themeIcon.textContent = theme === 'dark' ? '☀️' : '🌙';
+  }
+
+  themeToggle.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    localStorage.setItem('theme', next);
+  });
+
+  const savedTheme = localStorage.getItem('theme') || 'light';
+  applyTheme(savedTheme);
+}
+
+async function loadDashboard() {
+  try {
+    const [stats, timeseries, phishletStats] = await Promise.all([
+      api('/api/dashboard/stats'),
+      api('/api/dashboard/timeseries'),
+      api('/api/dashboard/phishlets'),
+    ]);
+    if (!stats) return;
+
+    document.getElementById('statTotalVisits').textContent = stats.total_visits || 0;
+    document.getElementById('statValidLogins').textContent = stats.valid_logins || 0;
+    document.getElementById('statInvalidLogins').textContent = stats.invalid_logins || 0;
+    document.getElementById('statTotalSessions').textContent = stats.total_sessions || 0;
+    document.getElementById('statUniquePhishlets').textContent = stats.unique_phishlets || 0;
+
+    renderTimeseriesChart(timeseries || []);
+    renderPhishletChart(phishletStats || []);
+    document.getElementById('displayedRecordCount').textContent = 0;
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+function renderTimeseriesChart(points) {
+  const canvas = document.getElementById('timeseriesChart');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+
+  ctx.clearRect(0, 0, rect.width, rect.height);
+  if (!points || points.length === 0) {
+    ctx.fillStyle = 'var(--text-muted)';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('No activity data', 20, rect.height / 2);
+    document.getElementById('timeseriesLegend').innerHTML = '';
+    return;
+  }
+
+  const width = rect.width;
+  const height = rect.height;
+  const padding = 40;
+  const maxCount = Math.max(...points.map(p => p.count));
+  const stepX = (width - padding * 2) / Math.max(points.length - 1, 1);
+
+  ctx.strokeStyle = 'var(--primary)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  points.forEach((p, i) => {
+    const x = padding + i * stepX;
+    const y = height - padding - (p.count / maxCount) * (height - padding * 2);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  ctx.fillStyle = 'var(--text-muted)';
+  ctx.font = '12px sans-serif';
+  points.forEach((p, i) => {
+    const x = padding + i * stepX;
+    ctx.fillText(p.date, x - 20, height - 10);
+  });
+
+  document.getElementById('timeseriesLegend').innerHTML =
+    '<div class="chart-item"><div class="chart-color" style="background:var(--primary)"></div>Sessions over time</div>';
+}
+
+function renderPhishletChart(stats) {
+  const canvas = document.getElementById('phishletChart');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+
+  ctx.clearRect(0, 0, rect.width, rect.height);
+  if (!stats || stats.length === 0) {
+    ctx.fillStyle = 'var(--text-muted)';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('No phishlet data', 20, rect.height / 2);
+    document.getElementById('phishletLegend').innerHTML = '';
+    return;
+  }
+
+  const total = stats.reduce((sum, s) => sum + (s.sessions || 0), 0);
+  const colors = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#0891b2'];
+  let startAngle = 0;
+  const cx = rect.width / 2;
+  const cy = rect.height / 2;
+  const radius = Math.min(cx, cy) - 30;
+
+  stats.forEach((s, i) => {
+    const slice = total > 0 ? (s.sessions || 0) / total : 0;
+    const endAngle = startAngle + slice * 2 * Math.PI;
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, radius, startAngle, endAngle);
+    ctx.closePath();
+    ctx.fill();
+    startAngle = endAngle;
+  });
+
+  const legend = stats.map((s, i) =>
+    '<div class="chart-item"><div class="chart-color" style="background:' + colors[i % colors.length] + '"></div>' +
+    (s.name || 'Unknown') + ': ' + (s.sessions || 0) + '</div>'
+  ).join('');
+  document.getElementById('phishletLegend').innerHTML = legend;
+}
+
+async function loadPhishlets() {
+  try {
+    const phishlets = await api('/api/phishlets');
+    if (!phishlets) return;
+    const tbody = document.querySelector('#phishletsTable tbody');
+    const empty = document.getElementById('phishletsEmpty');
+    tbody.innerHTML = '';
+    if (phishlets.length === 0) {
+      empty.classList.remove('hidden');
+      return;
+    }
+    empty.classList.add('hidden');
+    phishlets.forEach(p => {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + escapeHtml(p.name) + '</td>' +
+        '<td>' + escapeHtml(p.hostname) + '</td>' +
+        '<td><span class="badge ' + (p.status === 'enabled' ? 'badge-enabled' : 'badge-disabled') + '">' + p.status + '</span></td>' +
+        '<td><span class="badge ' + (p.hidden ? 'badge-hidden' : '') + '">' + (p.hidden ? 'Yes' : 'No') + '</span></td>' +
+        '<td>' + formatDate(p.created_at) + '</td>' +
+        '<td><div class="phishlet-actions">' +
+        '<button class="btn btn-sm btn-secondary" data-action="toggle-hidden" data-id="' + p.id + '" data-hidden="' + p.hidden + '">' + (p.hidden ? 'Show' : 'Hide') + '</button>' +
+        '<button class="btn btn-sm btn-danger" data-action="delete" data-id="' + p.id + '">Delete</button>' +
+        '</div></td>';
+      tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll('[data-action="toggle-hidden"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.id;
+        const hidden = btn.dataset.hidden === 'true';
+        togglePhishletHidden(id, !hidden);
+      });
+    });
+    tbody.querySelectorAll('[data-action="delete"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        deletePhishlet(btn.dataset.id);
+      });
+    });
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+function openPhishletModal() {
+  document.getElementById('phishletForm').reset();
+  document.getElementById('phishletModal').classList.add('open');
+}
+
+function closePhishletModal() {
+  document.getElementById('phishletModal').classList.remove('open');
+}
+
+async function submitPhishlet() {
+  const name = document.getElementById('phishletName').value;
+  const hostname = document.getElementById('phishletHostname').value;
+  try {
+    await api('/api/phishlets', {
+      method: 'POST',
+      body: JSON.stringify({ name, hostname }),
+    });
+    closePhishletModal();
+    loadPhishlets();
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+async function deletePhishlet(id) {
+  if (!confirm('Delete this phishlet?')) return;
+  try {
+    await api('/api/phishlets/' + id, { method: 'DELETE' });
+    loadPhishlets();
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+async function togglePhishletHidden(id, hidden) {
+  try {
+    await api('/api/phishlets/' + id + '/hidden', {
+      method: 'PATCH',
+      body: JSON.stringify({ hidden }),
+    });
+    loadPhishlets();
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+async function loadLures() {
+  try {
+    const lures = await api('/api/lures');
+    if (!lures) return;
+    const tbody = document.querySelector('#luresTable tbody');
+    const empty = document.getElementById('luresEmpty');
+    tbody.innerHTML = '';
+    if (lures.length === 0) {
+      empty.classList.remove('hidden');
+      return;
+    }
+    empty.classList.add('hidden');
+    lures.forEach(l => {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + escapeHtml(l.id) + '</td>' +
+        '<td>' + escapeHtml(l.phishlet_id) + '</td>' +
+        '<td>' + escapeHtml(l.path) + '</td>' +
+        '<td>' + escapeHtml(l.hostname) + '</td>' +
+        '<td>' + escapeHtml(l.redirect_url) + '</td>' +
+        '<td>' + formatDate(l.created_at) + '</td>' +
+        '<td><button class="btn btn-sm btn-danger" data-action="delete-lure" data-id="' + l.id + '">Delete</button></td>';
+      tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll('[data-action="delete-lure"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        deleteLure(btn.dataset.id);
+      });
+    });
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+async function loadPhishletSelect() {
+  try {
+    const phishlets = await api('/api/phishlets');
+    if (!phishlets) return;
+    const select = document.getElementById('lurePhishlet');
+    select.innerHTML = '';
+    phishlets.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.name + ' (' + p.hostname + ')';
+      select.appendChild(opt);
+    });
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+function openLureModal() {
+  document.getElementById('lureForm').reset();
+  document.getElementById('lureModal').classList.add('open');
+  loadPhishletSelect();
+}
+
+function closeLureModal() {
+  document.getElementById('lureModal').classList.remove('open');
+}
+
+async function submitLure() {
+  const phishletId = document.getElementById('lurePhishlet').value;
+  const path = document.getElementById('lurePath').value;
+  const hostname = document.getElementById('lureHostname').value;
+  const redirectURL = document.getElementById('lureRedirectURL').value;
+  try {
+    await api('/api/lures', {
+      method: 'POST',
+      body: JSON.stringify({ phishlet_id: phishletId, path, hostname, redirect_url: redirectURL }),
+    });
+    closeLureModal();
+    loadLures();
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+async function deleteLure(id) {
+  if (!confirm('Delete this lure?')) return;
+  try {
+    await api('/api/lures/' + id, { method: 'DELETE' });
+    loadLures();
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+async function loadCampaigns() {
+  try {
+    const campaigns = await api('/api/campaigns');
+    if (!campaigns) return;
+    const tbody = document.querySelector('#campaignsTable tbody');
+    const empty = document.getElementById('campaignsEmpty');
+    tbody.innerHTML = '';
+    if (campaigns.length === 0) {
+      empty.classList.remove('hidden');
+      return;
+    }
+    empty.classList.add('hidden');
+    campaigns.forEach(c => {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + escapeHtml(c.name) + '</td>' +
+        '<td>' + escapeHtml(c.status) + '</td>' +
+        '<td>' + escapeHtml(c.url) + '</td>' +
+        '<td>' + (c.stats ? c.stats.visits : 0) + '</td>' +
+        '<td>' + (c.stats ? c.stats.logins : 0) + '</td>' +
+        '<td>' + (c.stats ? c.stats.sessions : 0) + '</td>' +
+        '<td>' + formatDate(c.created_at) + '</td>';
+      tbody.appendChild(tr);
+    });
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+function openCampaignModal() {
+  document.getElementById('campaignForm').reset();
+  document.getElementById('campaignModal').classList.add('open');
+}
+
+function closeCampaignModal() {
+  document.getElementById('campaignModal').classList.remove('open');
+}
+
+async function submitCampaign() {
+  const name = document.getElementById('campaignName').value;
+  const status = document.getElementById('campaignStatus').value;
+  const url = document.getElementById('campaignUrl').value;
+  try {
+    await api('/api/campaigns', {
+      method: 'POST',
+      body: JSON.stringify({ name, status, url }),
+    });
+    closeCampaignModal();
+    loadCampaigns();
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+async function loadSessions() {
+  try {
+    const search = document.getElementById('sessionSearch').value;
+    const phishlet = document.getElementById('sessionPhishletFilter').value;
+    const params = new URLSearchParams();
+    if (search) params.set('search', search);
+    if (phishlet) params.set('phishlet', phishlet);
+    params.set('limit', sessionPageLimit);
+    params.set('offset', sessionPageOffset);
+
+    const resp = await api('/api/sessions?' + params.toString());
+    if (!resp) return;
+
+    const tbody = document.querySelector('#sessionsTable tbody');
+    const empty = document.getElementById('sessionsEmpty');
+    tbody.innerHTML = '';
+
+    const phishletSelect = document.getElementById('sessionPhishletFilter');
+    const currentValue = phishletSelect.value;
+    phishletSelect.innerHTML = '<option value="">All Phishlets</option>';
+    const phishlets = new Set();
+    resp.records.forEach(r => phishlets.add(r.phishlet_id));
+    phishlets.forEach(pid => {
+      const opt = document.createElement('option');
+      opt.value = pid;
+      opt.textContent = pid;
+      phishletSelect.appendChild(opt);
+    });
+    phishletSelect.value = currentValue;
+
+    if (resp.records.length === 0) {
+      empty.classList.remove('hidden');
+    } else {
+      empty.classList.add('hidden');
+      resp.records.forEach(rec => {
+        const tr = document.createElement('tr');
+        const authClass = rec.auth_status === 'valid' ? 'status-enabled' : 'status-disabled';
+        tr.innerHTML =
+          '<td>' + escapeHtml(rec.username) + '</td>' +
+          '<td>' + escapeHtml(rec.phishlet_id) + '</td>' +
+          '<td>' + escapeHtml(rec.session_id) + '</td>' +
+          '<td>' + escapeHtml(rec.login_url) + '</td>' +
+          '<td><span class="' + authClass + '">' + escapeHtml(rec.auth_status) + '</span></td>' +
+          '<td>' + escapeHtml(rec.remote_ip) + '</td>' +
+          '<td>' + escapeHtml(rec.user_agent) + '</td>' +
+          '<td>' + formatDate(rec.created_at) + '</td>' +
+          '<td><button class="btn btn-sm btn-secondary" data-action="view-session" data-id="' + rec.id + '">View</button></td>';
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll('[data-action="view-session"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          openSessionDetail(btn.dataset.id);
+        });
+      });
+    }
+
+    renderPagination(resp.total, resp.displayed, sessionPageOffset, sessionPageLimit);
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+function renderPagination(total, displayed, offset, limit) {
+  const container = document.getElementById('sessionPagination');
+  container.innerHTML = '';
+  const pages = Math.ceil(total / limit);
+  const currentPage = Math.floor(offset / limit) + 1;
+  if (pages <= 1) return;
+
+  const prevBtn = document.createElement('button');
+  prevBtn.className = 'btn btn-sm btn-secondary';
+  prevBtn.textContent = 'Prev';
+  prevBtn.disabled = currentPage <= 1;
+  prevBtn.addEventListener('click', () => {
+    sessionPageOffset = Math.max(0, sessionPageOffset - sessionPageLimit);
+    loadSessions();
+  });
+  container.appendChild(prevBtn);
+
+  const info = document.createElement('span');
+  info.textContent = 'Page ' + currentPage + ' of ' + pages + ' (' + total + ' total, ' + displayed + ' shown)';
+  info.style.padding = '0.25rem 0.5rem';
+  info.style.color = 'var(--text-muted)';
+  container.appendChild(info);
+
+  const nextBtn = document.createElement('button');
+  nextBtn.className = 'btn btn-sm btn-secondary';
+  nextBtn.textContent = 'Next';
+  nextBtn.disabled = currentPage >= pages;
+  nextBtn.addEventListener('click', () => {
+    sessionPageOffset = sessionPageOffset + sessionPageLimit;
+    loadSessions();
+  });
+  container.appendChild(nextBtn);
+}
+
+document.getElementById('sessionSearch').addEventListener('input', () => {
+  sessionPageOffset = 0;
+  loadSessions();
+});
+document.getElementById('sessionPhishletFilter').addEventListener('change', () => {
+  sessionPageOffset = 0;
+  loadSessions();
+});
+
+async function openSessionDetail(id) {
+  try {
+    const detail = await api('/api/sessions/' + id);
+    if (!detail) return;
+    const body = document.getElementById('sessionDetailBody');
+    let html = '';
+    for (const [key, value] of Object.entries(detail)) {
+      if (value === null || value === undefined) continue;
+      let displayValue;
+      if (typeof value === 'object') {
+        displayValue = '<pre>' + escapeHtml(JSON.stringify(value, null, 2)) + '</pre>';
+      } else {
+        displayValue = escapeHtml(String(value));
+      }
+      html += '<div class="detail-row"><span class="detail-key">' + escapeHtml(key) + '</span><span class="detail-value">' + displayValue + '</span></div>';
+    }
+    body.innerHTML = html;
+    document.getElementById('sessionDetailModal').classList.add('open');
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+function closeSessionDetailModal() {
+  document.getElementById('sessionDetailModal').classList.remove('open');
+}
+
+async function exportSessions(format) {
+  try {
+    const res = await fetch(API + '/api/sessions/export?format=' + format, {
+      headers: apiHeaders(),
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Export failed');
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'sessions.' + format;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+async function loadAudit() {
+  try {
+    const audit = await api('/api/audit');
+    if (!audit) return;
+    const tbody = document.querySelector('#auditTable tbody');
+    tbody.innerHTML = '';
+    audit.forEach(a => {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + formatDate(a.created_at) + '</td>' +
+        '<td>' + escapeHtml(a.actor) + '</td>' +
+        '<td>' + escapeHtml(a.action) + '</td>' +
+        '<td>' + escapeHtml(a.detail) + '</td>';
+      tbody.appendChild(tr);
+    });
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+async function loadConfig() {
+  try {
+    const [network, general] = await Promise.all([
+      api('/api/config/network'),
+      api('/api/config/general'),
+    ]);
+    if (!network || !general) return;
+    document.getElementById('cfgExternalIP').value = network.external_ip || '';
+    document.getElementById('cfgBindIP').value = network.bind_ip || '';
+    document.getElementById('cfgHTTPSPort').value = network.https_port || '';
+    document.getElementById('cfgHTTPPort').value = network.http_port || '';
+    document.getElementById('cfgDNSPort').value = network.dns_port || '';
+    document.getElementById('cfgWebsiteURL').value = general.website_url || '';
+    document.getElementById('cfgBaseDomain').value = general.base_domain || '';
+    document.getElementById('cfgAutoCert').checked = general.auto_cert === true || general.auto_cert === 'true';
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+async function saveNetworkConfig() {
+  const network = {
+    external_ip: document.getElementById('cfgExternalIP').value,
+    bind_ip: document.getElementById('cfgBindIP').value,
+    https_port: parseInt(document.getElementById('cfgHTTPSPort').value) || 443,
+    http_port: parseInt(document.getElementById('cfgHTTPPort').value) || 80,
+    dns_port: parseInt(document.getElementById('cfgDNSPort').value) || 53,
+  };
+  try {
+    await api('/api/config', {
+      method: 'POST',
+      body: JSON.stringify({ network }),
+    });
+    showAlert('Network configuration saved', 'success');
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+async function saveGeneralConfig() {
+  const general = {
+    website_url: document.getElementById('cfgWebsiteURL').value,
+    auto_cert: document.getElementById('cfgAutoCert').checked,
+    base_domain: document.getElementById('cfgBaseDomain').value,
+  };
+  try {
+    await api('/api/config', {
+      method: 'POST',
+      body: JSON.stringify({ general }),
+    });
+    showAlert('General configuration saved', 'success');
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
+function escapeHtml(text) {
+  if (text == null) return '';
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+function formatDate(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleString();
+  } catch (e) {
+    return iso;
+  }
+}
+
+function setupModalHandlers() {
+  document.getElementById('btnClosePhishletModal').addEventListener('click', closePhishletModal);
+  document.getElementById('btnCancelPhishlet').addEventListener('click', closePhishletModal);
+  document.getElementById('btnSubmitPhishlet').addEventListener('click', submitPhishlet);
+
+  document.getElementById('btnCloseLureModal').addEventListener('click', closeLureModal);
+  document.getElementById('btnCancelLure').addEventListener('click', closeLureModal);
+  document.getElementById('btnSubmitLure').addEventListener('click', submitLure);
+
+  document.getElementById('btnCloseCampaignModal').addEventListener('click', closeCampaignModal);
+  document.getElementById('btnCancelCampaign').addEventListener('click', closeCampaignModal);
+  document.getElementById('btnSubmitCampaign').addEventListener('click', submitCampaign);
+
+  document.getElementById('btnCloseSessionDetail').addEventListener('click', closeSessionDetailModal);
+  document.getElementById('btnCloseSessionDetailFooter').addEventListener('click', closeSessionDetailModal);
+
+  document.getElementById('btnExportJSON').addEventListener('click', () => exportSessions('json'));
+  document.getElementById('btnExportCSV').addEventListener('click', () => exportSessions('csv'));
+  document.getElementById('btnRefreshSessions').addEventListener('click', loadSessions);
+  document.getElementById('btnRefreshDashboard').addEventListener('click', () => {
+    const btn = document.getElementById('btnRefreshDashboard');
+    const orig = btn.textContent;
+    btn.textContent = '⟳';
+    setTimeout(() => { btn.textContent = orig; }, 600);
+    loadDashboard();
+  });
+
+  document.getElementById('btnCreatePhishlet').addEventListener('click', openPhishletModal);
+  document.getElementById('btnCreateLure').addEventListener('click', openLureModal);
+  document.getElementById('btnCreateCampaign').addEventListener('click', openCampaignModal);
+  document.getElementById('btnSaveNetwork').addEventListener('click', saveNetworkConfig);
+  document.getElementById('btnSaveGeneral').addEventListener('click', saveGeneralConfig);
+
+  document.querySelectorAll('.modal').forEach(modal => {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        modal.classList.remove('open');
+      }
+    });
+  });
 }
 
 async function init() {
-  const setupNotice = document.getElementById('setupNotice');
-  const loginForm = document.getElementById('loginForm');
-  const registerSection = document.getElementById('registerSection');
+  setupNavigation();
+  setupTheme();
+  setupModalHandlers();
 
-  try {
-    const status = await api('/auth/status');
+  const authenticated = await checkAuth();
+  if (!authenticated) return;
 
-    if (status && status.setup_required) {
-      setupNotice.style.display = 'block';
-      loginForm.style.display = 'none';
-      registerSection.style.display = 'block';
-      return;
-    }
-
-    // A 401 here is expected when a visitor has not signed in yet.
-    try {
-      const me = await api('/auth/me');
-      if (me) window.location.href = '/index.html';
-    } catch (err) {
-      if (err.message !== 'Your session is not authenticated. Please sign in.') {
-        console.error('Unable to check current session:', err);
-      }
-    }
-  } catch (err) {
-    showAlert(document.getElementById('loginAlert'), err.message);
-  }
+  loadDashboard();
+  startAutoRefresh();
 }
-
-async function handleLogin(e) {
-  e.preventDefault();
-
-  const btn = document.getElementById('loginBtn');
-  const alertEl = document.getElementById('loginAlert');
-  hideAlert(alertEl);
-
-  const username = document.getElementById('loginUsername').value.trim();
-  const password = document.getElementById('loginPassword').value;
-
-  if (!username || !password) {
-    showAlert(alertEl, 'Enter both your username and password.');
-    return;
-  }
-
-  btn.disabled = true;
-  btn.textContent = 'Signing in...';
-
-  try {
-    await api('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ username, password })
-    });
-    window.location.replace('/index.html');
-  } catch (err) {
-    showAlert(alertEl, err.message || 'Unable to sign in.');
-    btn.disabled = false;
-    btn.textContent = 'Sign In';
-  }
-}
-
-async function handleRegister(e) {
-  e.preventDefault();
-
-  const btn = document.getElementById('regBtn');
-  const alertEl = document.getElementById('loginAlert');
-  hideAlert(alertEl);
-
-  const username = document.getElementById('regUsername').value.trim();
-  const password = document.getElementById('regPassword').value;
-  const confirmPassword = document.getElementById('regConfirmPassword').value;
-
-  if (password !== confirmPassword) {
-    showAlert(alertEl, 'Passwords do not match.');
-    return;
-  }
-
-  if (new TextEncoder().encode(password).length > 72) {
-    showAlert(alertEl, 'The password is too long. Use no more than 72 bytes.');
-    return;
-  }
-
-  btn.disabled = true;
-  btn.textContent = 'Creating...';
-
-  try {
-    await api('/auth/register', {
-      method: 'POST',
-      body: JSON.stringify({
-        username,
-        password,
-        confirm_password: confirmPassword
-      })
-    });
-
-    // Registration does not itself create a session; sign in explicitly.
-    await api('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ username, password })
-    });
-
-    window.location.replace('/index.html');
-  } catch (err) {
-    showAlert(alertEl, err.message || 'Unable to create the account.');
-    btn.disabled = false;
-    btn.textContent = 'Create Account';
-  }
-}
-
-document.getElementById('loginForm').addEventListener('submit', handleLogin);
-document.getElementById('registerForm').addEventListener('submit', handleRegister);
-document.getElementById('showLoginBtn').addEventListener('click', () => {
-  document.getElementById('registerSection').style.display = 'none';
-  document.getElementById('loginForm').style.display = 'flex';
-  hideAlert(document.getElementById('loginAlert'));
-});
 
 init();
 </script>
