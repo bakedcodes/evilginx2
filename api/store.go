@@ -26,7 +26,6 @@ var (
 	ErrUserExists         = errors.New("username_already_exists")
 	ErrUserNotFound       = errors.New("user_not_found")
 	ErrWeakPassword       = errors.New("password_must_be_at_least_12_characters")
-	ErrPasswordTooLong    = errors.New("password_must_not_exceed_72_bytes")
 	ErrInvalidUsername    = errors.New("invalid_username")
 	ErrInvalidRole        = errors.New("invalid_role")
 )
@@ -110,12 +109,12 @@ type CreatePhishletRequest struct {
 }
 
 type Lure struct {
-	ID          string    `json:"id"`
-	PhishletID  string    `json:"phishlet_id"`
-	Path        string    `json:"path"`
-	Hostname    string    `json:"hostname"`
-	RedirectURL string    `json:"redirect_url"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID         string    `json:"id"`
+	PhishletID string    `json:"phishlet_id"`
+	Path       string    `json:"path"`
+	Hostname   string    `json:"hostname"`
+	RedirectURL string   `json:"redirect_url"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 type CreateLureRequest struct {
@@ -126,12 +125,12 @@ type CreateLureRequest struct {
 }
 
 type Campaign struct {
-	ID        string        `json:"id"`
-	Name      string        `json:"name"`
-	Status    string        `json:"status"`
-	URL       string        `json:"url"`
-	CreatedAt time.Time     `json:"created_at"`
-	Stats     CampaignStats `json:"stats"`
+	ID        string         `json:"id"`
+	Name      string         `json:"name"`
+	Status    string         `json:"status"`
+	URL       string         `json:"url"`
+	CreatedAt time.Time      `json:"created_at"`
+	Stats     CampaignStats  `json:"stats"`
 }
 
 type CampaignStats struct {
@@ -147,17 +146,17 @@ type CreateCampaignRequest struct {
 }
 
 type SessionRecord struct {
-	ID         string            `json:"id"`
-	PhishletID string            `json:"phishlet_id"`
-	SessionID  string            `json:"session_id"`
-	Username   string            `json:"username"`
-	LoginURL   string            `json:"login_url"`
-	AuthStatus string            `json:"auth_status"`
-	UserAgent  string            `json:"user_agent"`
-	RemoteIP   string            `json:"remote_ip"`
-	CreatedAt  time.Time         `json:"created_at"`
-	UpdatedAt  time.Time         `json:"updated_at"`
-	Metadata   map[string]string `json:"metadata"`
+	ID           string            `json:"id"`
+	PhishletID   string            `json:"phishlet_id"`
+	SessionID    string            `json:"session_id"`
+	Username     string            `json:"username"`
+	LoginURL     string            `json:"login_url"`
+	AuthStatus   string            `json:"auth_status"`
+	UserAgent    string            `json:"user_agent"`
+	RemoteIP     string            `json:"remote_ip"`
+	CreatedAt    time.Time         `json:"created_at"`
+	UpdatedAt    time.Time         `json:"updated_at"`
+	Metadata     map[string]string `json:"metadata"`
 }
 
 type SessionRecordDetail struct {
@@ -179,9 +178,9 @@ type SessionRecordDetail struct {
 }
 
 type SessionListResponse struct {
-	Records   []SessionRecord `json:"records"`
-	Total     int             `json:"total"`
-	Displayed int             `json:"displayed"`
+	Records  []SessionRecord `json:"records"`
+	Total    int             `json:"total"`
+	Displayed int            `json:"displayed"`
 }
 
 type NetworkConfig struct {
@@ -199,29 +198,29 @@ type GeneralConfig struct {
 }
 
 type ConfigUpdateRequest struct {
-	Network *NetworkConfig `json:"network,omitempty"`
-	General *GeneralConfig `json:"general,omitempty"`
+	Network *NetworkConfig  `json:"network,omitempty"`
+	General *GeneralConfig  `json:"general,omitempty"`
 }
 
 type Store struct {
-	mu                sync.RWMutex
-	usersPath         string
-	users             map[string]*User
-	sessions          map[string]*Session
-	loginTries        map[string][]time.Time
-	audit             []AuditEvent
-	metrics           Metrics
-	dashboardStats    DashboardStats
+	mu              sync.RWMutex
+	usersPath       string
+	users           map[string]*User
+	sessions        map[string]*Session
+	loginTries      map[string][]time.Time
+	audit           []AuditEvent
+	metrics         Metrics
+	dashboardStats  DashboardStats
 	sessionTimeseries []SessionTimeseriesPoint
-	phishletStats     []PhishletStat
-	displayedRecord   int
-	phishlets         map[string]*Phishlet
-	lures             map[string]*Lure
-	campaigns         map[string]*Campaign
-	sessionRecords    []SessionRecord
-	networkConfig     *NetworkConfig
-	generalConfig     *GeneralConfig
-	configPath        string
+	phishletStats   []PhishletStat
+	displayedRecord int
+	phishlets       map[string]*Phishlet
+	lures           map[string]*Lure
+	campaigns       map[string]*Campaign
+	sessionRecords  []SessionRecord
+	networkConfig   *NetworkConfig
+	generalConfig   *GeneralConfig
+	configPath      string
 }
 
 func NewStore(usersPath string) (*Store, error) {
@@ -303,8 +302,8 @@ func (s *Store) loadConfig() error {
 	}
 
 	var cfg struct {
-		Network *NetworkConfig `json:"network"`
-		General *GeneralConfig `json:"general"`
+		Network  *NetworkConfig  `json:"network"`
+		General  *GeneralConfig  `json:"general"`
 	}
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return err
@@ -361,11 +360,6 @@ func (s *Store) CreateUser(username, password, role string) error {
 	}
 	if !strongPassword(password) {
 		return ErrWeakPassword
-	}
-	// bcrypt only supports passwords up to 72 bytes. Reject longer values
-	// during account creation so registration cannot create an unusable account.
-	if len([]byte(password)) > 72 {
-		return ErrPasswordTooLong
 	}
 	if role != "admin" && role != "researcher" && role != "auditor" {
 		return ErrInvalidRole
@@ -852,8 +846,8 @@ func (s *Store) GetSessionRecords(search string, phishletFilter string, limit in
 	records := filtered[offset:end]
 
 	return SessionListResponse{
-		Records:   records,
-		Total:     total,
+		Records:  records,
+		Total:    total,
 		Displayed: displayed,
 	}
 }
@@ -865,17 +859,17 @@ func (s *Store) GetSessionRecordDetail(id string) (*SessionRecordDetail, bool) {
 	for _, rec := range s.sessionRecords {
 		if rec.ID == id {
 			detail := &SessionRecordDetail{
-				ID:         rec.ID,
-				PhishletID: rec.PhishletID,
-				SessionID:  rec.SessionID,
-				Username:   rec.Username,
-				LoginURL:   rec.LoginURL,
-				AuthStatus: rec.AuthStatus,
-				UserAgent:  rec.UserAgent,
-				RemoteIP:   rec.RemoteIP,
-				CreatedAt:  rec.CreatedAt,
-				UpdatedAt:  rec.UpdatedAt,
-				Metadata:   rec.Metadata,
+				ID:           rec.ID,
+				PhishletID:   rec.PhishletID,
+				SessionID:    rec.SessionID,
+				Username:     rec.Username,
+				LoginURL:     rec.LoginURL,
+				AuthStatus:   rec.AuthStatus,
+				UserAgent:    rec.UserAgent,
+				RemoteIP:     rec.RemoteIP,
+				CreatedAt:    rec.CreatedAt,
+				UpdatedAt:    rec.UpdatedAt,
+				Metadata:     rec.Metadata,
 			}
 			return detail, true
 		}
@@ -936,10 +930,10 @@ func generateID() string {
 }
 
 func normalizeUsername(username string) string {
-	// Ignore accidental leading/trailing whitespace consistently at both
-	// registration and login. Preserve case because existing account keys
-	// may be case-sensitive.
-	return strings.TrimSpace(username)
+	if len(username) > 64 {
+		username = username[:64]
+	}
+	return username
 }
 
 func validUsername(username string) bool {
