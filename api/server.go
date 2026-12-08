@@ -77,14 +77,17 @@ func NewServer(addr, usersPath string) (*Server, error) {
 	// Health (public)
 	mux.HandleFunc("GET /api/health", server.health)
 
-	// Static file server with auth middleware for HTML pages
-fileServer := http.FileServer(http.Dir("./web"))
+	// Static assets (CSS) - no auth required
+	mux.Handle("/css/", http.StripPrefix("/css/", http.FileServer(http.Dir("./web/css"))))
 
-// Serve CSS without authentication
-mux.Handle("/css/", fileServer)
+	// Login page - no auth required
+	mux.HandleFunc("/login.html", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, "./web/login.html")
+	})
 
-// Protect all other web files with authentication
-mux.Handle("/", server.requireAuthHTML(fileServer))
+	// All other HTML pages require authentication
+	fileServer := http.FileServer(http.Dir("./web"))
+	mux.Handle("/", server.requireAuthHTML(fileServer))
 
 	server.http = &http.Server{
 		Addr:              addr,
@@ -119,8 +122,8 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 
 func (s *Server) requireAuthHTML(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Allow login page and auth status without authentication
-		if r.URL.Path == "/login.html" || r.URL.Path == "/" {
+		// Root path redirects to login or dashboard
+		if r.URL.Path == "/" {
 			cookie, err := r.Cookie(sessionCookieName)
 			if err == nil && cookie.Value != "" {
 				if _, valid := s.store.GetSession(cookie.Value); valid {
@@ -128,7 +131,7 @@ func (s *Server) requireAuthHTML(next http.Handler) http.Handler {
 					return
 				}
 			}
-			next.ServeHTTP(w, r)
+			http.Redirect(w, r, "/login.html", http.StatusFound)
 			return
 		}
 
