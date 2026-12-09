@@ -51,7 +51,7 @@
 </div>
 
 <script>
-const API = '';
+const API = '/api';
 
 function getCookie(name) {
   const v = document.cookie.match('(^|;)\s*' + name + '\s*=([^;]+)');
@@ -74,6 +74,9 @@ async function api(path, opts = {}) {
     headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
     credentials: 'include',
   });
+  if (res.status === 401) {
+    throw new Error('authentication_required');
+  }
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || 'Request failed');
@@ -84,7 +87,7 @@ async function api(path, opts = {}) {
 
 async function init() {
   try {
-    const status = await api('/api/auth/status');
+    const status = await api('/auth/status');
     const setupNotice = document.getElementById('setupNotice');
     const loginForm = document.getElementById('loginForm');
     const registerSection = document.getElementById('registerSection');
@@ -94,7 +97,7 @@ async function init() {
       loginForm.style.display = 'none';
       registerSection.style.display = 'block';
     } else {
-      const me = await api('/api/auth/me');
+      const me = await api('/auth/me');
       if (me) {
         window.location.href = '/index.html';
       }
@@ -117,14 +120,13 @@ async function handleLogin(e) {
   btn.textContent = 'Signing in...';
 
   try {
-    await api('/api/auth/login', {
+    await api('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password }),
     });
     window.location.href = '/index.html';
   } catch (err) {
-    // Show the actual error message from the backend (e.g., "invalid_username_or_password")
-    showAlert(alertEl, err.message);
+    showAlert(alertEl, err.message === 'authentication_required' ? 'Session expired. Please sign in again.' : err.message);
     btn.disabled = false;
     btn.textContent = 'Sign In';
   }
@@ -149,11 +151,11 @@ async function handleRegister(e) {
   btn.textContent = 'Creating...';
 
   try {
-    await api('/api/auth/register', {
+    await api('/auth/register', {
       method: 'POST',
       body: JSON.stringify({ username, password, confirm_password: confirmPassword }),
     });
-    await api('/api/auth/login', {
+    await api('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password }),
     });
