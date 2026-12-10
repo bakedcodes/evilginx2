@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>hap2 Control Panel - Login</title>
+<title>Evilginx2 Control Panel - Login</title>
 <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
 <div class="login-page">
   <div class="login-card">
-    <h2>hap2 Control Panel</h2>
+    <h2>Evilginx2 Control Panel</h2>
     <div id="loginAlert" class="alert alert-error"></div>
 
     <div id="setupNotice" class="setup-notice" style="display:none;">
@@ -32,7 +32,7 @@
       <h3 style="font-size: 1rem; margin-bottom: 1rem; color: var(--text-muted);">Create Administrator Account</h3>
       <form id="registerForm" class="login-form">
         <div class="form-group">
-          <label for="regUsername">Username (3‑64 chars)</label>
+          <label for="regUsername">Username (3-64 chars)</label>
           <input type="text" id="regUsername" name="username" required>
         </div>
         <div class="form-group">
@@ -53,11 +53,8 @@
 <script>
 const API = '/api';
 
-// ----- fixed cookie reader (RegExp, no unescaped \s) -----
 function getCookie(name) {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  // (^|; ) followed by the name, =, then capture the value until end of string
-  const v = document.cookie.match(new RegExp('(^|; )' + escaped + '=([^;]*)$'));
+  const v = document.cookie.match('(^|;)\s*' + name + '\s*=([^;]+)');
   return v ? decodeURIComponent(v[2]) : null;
 }
 
@@ -71,31 +68,23 @@ function hideAlert(el) {
   el.style.display = 'none';
 }
 
-// -------------------------------------------------------
-// Generic API helper – sends JSON, includes credentials
-// -------------------------------------------------------
 async function api(path, opts = {}) {
   const res = await fetch(API + path, {
     ...opts,
     headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
-    credentials: 'include',          // send HttpOnly cookies
+    credentials: 'include',
   });
-
-  // 401 → throw so callers can decide what to do
   if (res.status === 401) {
     throw new Error('authentication_required');
   }
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));   // <-- fixed: no extra ")"
+    const err = await res.json().catch(() => ({}));
     throw new Error(err.error || 'Request failed');
   }
   if (res.status === 204) return null;
   return res.json();
 }
 
-// -------------------------------------------------------
-// Page initialisation
-// -------------------------------------------------------
 async function init() {
   try {
     const status = await api('/auth/status');
@@ -108,19 +97,9 @@ async function init() {
       loginForm.style.display = 'none';
       registerSection.style.display = 'block';
     } else {
-      // No need to read an HttpOnly cookie here – the backend will
-      // return 401 if there is no valid session.  We silently ignore
-      // that expected 401 so it does not flood the console.
-      try {
-        const me = await api('/auth/me');
-        if (me) {
-          window.location.href = '/index.html';
-        }
-      } catch (e) {
-        // expected 401 when the visitor has not logged in
-        if (e.message !== 'authentication_required') {
-          console.error(e);
-        }
+      const me = await api('/auth/me');
+      if (me) {
+        window.location.href = '/index.html';
       }
     }
   } catch (e) {
@@ -128,13 +107,8 @@ async function init() {
   }
 }
 
-// -------------------------------------------------------
-// Login handler – POST JSON, never lets the browser submit
-// the form in the URL bar.
-// -------------------------------------------------------
 async function handleLogin(e) {
-  e.preventDefault();                 // stops default GET submission
-
+  e.preventDefault();
   const btn = document.getElementById('loginBtn');
   const alertEl = document.getElementById('loginAlert');
   hideAlert(alertEl);
@@ -150,23 +124,16 @@ async function handleLogin(e) {
       method: 'POST',
       body: JSON.stringify({ username, password }),
     });
-    window.location.href = '/index.html';   // success → dashboard
+    window.location.href = '/index.html';
   } catch (err) {
-    showAlert(alertEl,
-      err.message === 'authentication_required'
-        ? 'Session expired. Please sign in again.'
-        : err.message);
+    showAlert(alertEl, err.message === 'authentication_required' ? 'Session expired. Please sign in again.' : err.message);
     btn.disabled = false;
     btn.textContent = 'Sign In';
   }
 }
 
-// -------------------------------------------------------
-// Register handler – creates account then logs in.
-// -------------------------------------------------------
 async function handleRegister(e) {
   e.preventDefault();
-
   const btn = document.getElementById('regBtn');
   const alertEl = document.getElementById('loginAlert');
   hideAlert(alertEl);
@@ -200,22 +167,15 @@ async function handleRegister(e) {
   }
 }
 
-// -------------------------------------------------------
-// Toggle between login / register UI
-// -------------------------------------------------------
+document.getElementById('loginForm').addEventListener('submit', handleLogin);
+document.getElementById('registerForm').addEventListener('submit', handleRegister);
 document.getElementById('showLoginBtn').addEventListener('click', () => {
   document.getElementById('registerSection').style.display = 'none';
   document.getElementById('loginForm').style.display = 'flex';
   hideAlert(document.getElementById('loginAlert'));
 });
 
-// -------------------------------------------------------
-// Kick‑off
-// -------------------------------------------------------
 init();
-
-document.getElementById('loginForm').addEventListener('submit', handleLogin);
-document.getElementById('registerForm').addEventListener('submit', handleRegister);
 </script>
 </body>
 </html>
