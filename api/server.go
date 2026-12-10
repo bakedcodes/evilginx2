@@ -15,18 +15,6 @@ type Server struct {
 	http  *http.Server
 }
 
-// NewStore / NewServer etc. unchanged ...
-
-// ---------------------------------------------------
-// Session persistence note:
-// The current Store keeps sessions only in memory. Restarting the Go process
-// will invalidate all existing sessions. For a production HTTPS‑only deployment
-// you should replace the in‑memory store with a persistent backend (e.g. Redis,
-// PostgreSQL, or a file‑based store). The following comment marks the spot;
-// replace the Store implementation with a persistent one or add persistence
-// logic to the existing methods.
-// ---------------------------------------------------
-
 func NewServer(addr, usersPath string) (*Server, error) {
 	store, err := NewStore(usersPath)
 	if err != nil {
@@ -37,6 +25,7 @@ func NewServer(addr, usersPath string) (*Server, error) {
 		addr:  addr,
 		store: store,
 	}
+
 	mux := http.NewServeMux()
 
 	// Auth routes (no auth required)
