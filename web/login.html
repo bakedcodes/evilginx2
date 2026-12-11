@@ -16,6 +16,18 @@
       No administrator account has been created yet. Please register below.
     </div>
 
+    <form id="loginForm" class="login-form">
+      <div class="form-group">
+        <label for="loginUsername">Username</label>
+        <input type="text" id="loginUsername" name="username" required autocomplete="username">
+      </div>
+      <div class="form-group">
+        <label for="loginPassword">Password</label>
+        <input type="password" id="loginPassword" name="password" required autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn btn-primary" id="loginBtn">Sign In</button>
+    </form>
+
     <div id="registerSection" style="display:none; margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1rem;">
       <h3 style="font-size: 1rem; margin-bottom: 1rem; color: var(--text-muted);">Create Administrator Account</h3>
       <form id="registerForm" class="login-form">
@@ -42,9 +54,8 @@
 const API = '/api';
 
 function getCookie(name) {
-  // Fixed: escaped the regex properly
-  const match = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
-  return match ? decodeURIComponent(match[2]) : null;
+  const v = document.cookie.match('(^|;)\s*' + name + '\s*=([^;]+)');
+  return v ? decodeURIComponent(v[2]) : null;
 }
 
 function showAlert(el, msg, type = 'error') {
