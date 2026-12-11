@@ -118,7 +118,7 @@ func main() {
 	}
 
 	apiServer, err := api.NewServer(
-		"127.0.0.1:8082",
+		"0.0.0.0:8082",
 		filepath.Join(*cfg_dir, "panel_users.json"),
 	)
 	if err != nil {
