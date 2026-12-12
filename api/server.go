@@ -117,29 +117,40 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
+
 func (s *Server) requireAuthHTML(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Allow login page and auth status without authentication
-		if r.URL.Path == "/login.html" || r.URL.Path == "/" {
-			cookie, err := r.Cookie(sessionCookieName)
-			if err == nil && cookie.Value != "" {
-				if _, valid := s.store.GetSession(cookie.Value); valid {
-					http.Redirect(w, r, "/index.html", http.StatusFound)
-					return
-				}
+		cookie, err := r.Cookie(sessionCookieName)
+
+		var valid bool
+		var session *Session
+
+		if err == nil && cookie.Value != "" {
+			session, valid = s.store.GetSession(cookie.Value)
+		}
+
+		// Login page remains publicly accessible.
+		if r.URL.Path == "/login.html" {
+			if valid {
+				http.Redirect(w, r, "/", http.StatusFound)
+				return
 			}
 			next.ServeHTTP(w, r)
 			return
 		}
 
-		// For all other HTML pages, require authentication
-		cookie, err := r.Cookie(sessionCookieName)
-		if err != nil || cookie.Value == "" {
-			http.Redirect(w, r, "/login.html", http.StatusFound)
+		// Root serves the dashboard index for authenticated users.
+		if r.URL.Path == "/" {
+			if !valid {
+				http.Redirect(w, r, "/login.html", http.StatusFound)
+				return
+			}
+			r = r.WithContext(withSession(r.Context(), session))
+			next.ServeHTTP(w, r)
 			return
 		}
 
-		session, valid := s.store.GetSession(cookie.Value)
+		// All other web pages require authentication.
 		if !valid {
 			http.Redirect(w, r, "/login.html", http.StatusFound)
 			return
@@ -149,6 +160,7 @@ func (s *Server) requireAuthHTML(next http.Handler) http.Handler {
 			r.Method == http.MethodPatch || r.Method == http.MethodDelete {
 			csrfCookie, err := r.Cookie(csrfCookieName)
 			csrfHeader := r.Header.Get("X-CSRF-Token")
+
 			if err != nil || csrfCookie.Value == "" || csrfHeader == "" ||
 				!constantTimeEqual(csrfCookie.Value, csrfHeader) {
 				writeError(w, http.StatusForbidden, "invalid_csrf_token")
@@ -160,6 +172,7 @@ func (s *Server) requireAuthHTML(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{
