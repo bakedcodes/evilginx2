@@ -28,6 +28,7 @@
 
 <div class="main" id="main">
   <div class="header">
+    <button class="btn btn-secondary btn-sm" id="btnMenuToggle" style="display:none;">☰ Menu</button>
     <h1 id="pageTitle">Dashboard</h1>
     <div class="user-info" id="userInfo"></div>
   </div>
@@ -408,6 +409,14 @@
               <label style="width: 100%; margin-bottom: 0;">AutoCert</label>
               <input type="checkbox" id="cfgAutoCert" style="width: auto;">
             </div>
+            <div class="form-group">
+              <label>Telegram Bot Token (teletoken)</label>
+              <input type="text" id="cfgTeletoken" placeholder="Bot token from @BotFather">
+            </div>
+            <div class="form-group">
+              <label>Telegram Chat ID (chatid)</label>
+              <input type="text" id="cfgChatid" placeholder="Numeric chat ID">
+            </div>
           </div>
           <button class="btn btn-primary" id="btnSaveGeneral">Save General</button>
         </div>
@@ -448,7 +457,7 @@ function showAlert(msg, type = 'error') {
 }
 
 async function api(path, opts = {}) {
-  const res = await fetch(API + path, {
+  const res = await fetch(API + path.replace(/^\/+/, ''), {
     ...opts,
     headers: { ...apiHeaders(), ...(opts.headers || {}) },
     credentials: 'include',
@@ -945,13 +954,21 @@ async function loadSessions() {
           '<td>' + escapeHtml(rec.remote_ip) + '</td>' +
           '<td>' + escapeHtml(rec.user_agent) + '</td>' +
           '<td>' + formatDate(rec.created_at) + '</td>' +
-          '<td><button class="btn btn-sm btn-secondary" data-action="view-session" data-id="' + rec.id + '">View</button></td>';
+          '<td><div class="phishlet-actions">' +
+          '<button class="btn btn-sm btn-secondary" data-action="view-session" data-id="' + rec.id + '">View</button>' +
+          '<button class="btn btn-sm btn-danger" data-action="delete-session" data-id="' + rec.id + '">Delete</button>' +
+          '</div></td>';
         tbody.appendChild(tr);
       });
 
       tbody.querySelectorAll('[data-action="view-session"]').forEach(btn => {
         btn.addEventListener('click', () => {
           openSessionDetail(btn.dataset.id);
+        });
+      });
+      tbody.querySelectorAll('[data-action="delete-session"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          deleteSession(btn.dataset.id);
         });
       });
     }
@@ -1032,6 +1049,16 @@ function closeSessionDetailModal() {
   document.getElementById('sessionDetailModal').classList.remove('open');
 }
 
+async function deleteSession(id) {
+  if (!confirm('Delete this session record?')) return;
+  try {
+    await api('/sessions/' + id, { method: 'DELETE' });
+    loadSessions();
+  } catch (err) {
+    showAlert(err.message);
+  }
+}
+
 async function exportSessions(format) {
   try {
     const res = await fetch(API + '/sessions/export?format=' + format, {
@@ -1089,6 +1116,8 @@ async function loadConfig() {
     document.getElementById('cfgWebsiteURL').value = general.website_url || '';
     document.getElementById('cfgBaseDomain').value = general.base_domain || '';
     document.getElementById('cfgAutoCert').checked = general.auto_cert === true || general.auto_cert === 'true';
+    document.getElementById('cfgTeletoken').value = general.teletoken || '';
+    document.getElementById('cfgChatid').value = general.chatid || '';
   } catch (err) {
     showAlert(err.message);
   }
@@ -1118,6 +1147,8 @@ async function saveGeneralConfig() {
     website_url: document.getElementById('cfgWebsiteURL').value,
     auto_cert: document.getElementById('cfgAutoCert').checked,
     base_domain: document.getElementById('cfgBaseDomain').value,
+    teletoken: document.getElementById('cfgTeletoken').value,
+    chatid: document.getElementById('cfgChatid').value,
   };
   try {
     await api('/config', {
@@ -1189,18 +1220,42 @@ function setupModalHandlers() {
       }
     });
   });
+
+  document.getElementById('btnMenuToggle').addEventListener('click', () => {
+    document.getElementById('sidebar').classList.toggle('open');
+  });
 }
 
 async function init() {
   setupNavigation();
   setupTheme();
   setupModalHandlers();
+  setupMobileMenu();
 
   const authenticated = await checkAuth();
   if (!authenticated) return;
 
   loadDashboard();
   startAutoRefresh();
+}
+
+function setupMobileMenu() {
+  const btn = document.getElementById('btnMenuToggle');
+  const sidebar = document.getElementById('sidebar');
+  const mq = window.matchMedia('(max-width: 768px)');
+  function update() {
+    if (mq.matches) {
+      btn.style.display = 'inline-flex';
+    } else {
+      btn.style.display = 'none';
+      sidebar.classList.remove('open');
+    }
+  }
+  mq.addEventListener('change', update);
+  btn.addEventListener('click', () => {
+    sidebar.classList.toggle('open');
+  });
+  update();
 }
 
 init();
