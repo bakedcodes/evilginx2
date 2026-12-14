@@ -815,9 +815,7 @@ func (s *Store) DeleteSessionRecord(id string) error {
 	}
 	return ErrUserNotFound
 }
-	delete(s.lures, id)
-	return nil
-}
+
 
 func (s *Store) CreateCampaign(name, status, url string) (*Campaign, error) {
 	s.mu.Lock()
