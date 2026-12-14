@@ -767,12 +767,54 @@ func (s *Store) GetLures() []*Lure {
 	return result
 }
 
+
+func (s *Store) GetLure(id string) (*Lure, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, l := range s.lures {
+		if l.ID == id {
+			return l, true
+		}
+	}
+	return nil, false
+}
+
+func (s *Store) UpdateLure(id, phishletID, path, hostname, redirectURL string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, l := range s.lures {
+		if l.ID == id {
+			l.PhishletID = phishletID
+			l.Path = path
+			l.Hostname = hostname
+			l.RedirectURL = redirectURL
+			return nil
+		}
+	}
+	return ErrUserNotFound
+}
+
 func (s *Store) DeleteLure(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, exists := s.lures[id]; !exists {
 		return ErrUserNotFound
 	}
+	delete(s.lures, id)
+	return nil
+}
+
+func (s *Store) DeleteSessionRecord(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, r := range s.sessionRecords {
+		if r.ID == id {
+			s.sessionRecords = append(s.sessionRecords[:i], s.sessionRecords[i+1:]...)
+			return nil
+		}
+	}
+	return ErrUserNotFound
+}
 	delete(s.lures, id)
 	return nil
 }
