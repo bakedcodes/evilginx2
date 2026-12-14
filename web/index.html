@@ -457,7 +457,7 @@ function showAlert(msg, type = 'error') {
 }
 
 async function api(path, opts = {}) {
-  const res = await fetch(API + path.replace(/^\/+/, ''), {
+  const res = await fetch(API + '/' + path.replace(/^\/+/, ''), {
     ...opts,
     headers: { ...apiHeaders(), ...(opts.headers || {}) },
     credentials: 'include',
