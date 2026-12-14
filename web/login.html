@@ -69,7 +69,7 @@ function hideAlert(el) {
 }
 
 async function api(path, opts = {}) {
-  const res = await fetch(API + path, {
+  const res = await fetch(API + '/' + path.replace(/^\/+/, ''), {
     ...opts,
     headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
     credentials: 'include',
