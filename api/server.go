@@ -57,8 +57,10 @@ func NewServer(addr, usersPath string) (*Server, error) {
 
 	// Lure Management
 	mux.HandleFunc("GET /api/lures", server.requireAuth(server.getLures))
-	mux.HandleFunc("POST /api/lures", server.requireAuth(server.createLure))
+	mux.HandleFunc("GET /api/lures/{id}", server.requireAuth(server.getLureDetail))
+	mux.HandleFunc("PUT /api/lures/{id}", server.requireAuth(server.updateLure))
 	mux.HandleFunc("DELETE /api/lures/{id}", server.requireAuth(server.deleteLure))
+	mux.HandleFunc("GET /api/lures/{id}/get-url", server.requireAuth(server.getLureUrl))
 
 	// Campaign Management
 	mux.HandleFunc("GET /api/campaigns", server.requireAuth(server.getCampaigns))
@@ -67,6 +69,7 @@ func NewServer(addr, usersPath string) (*Server, error) {
 	// Session Records
 	mux.HandleFunc("GET /api/sessions", server.requireAuth(server.getSessions))
 	mux.HandleFunc("GET /api/sessions/{id}", server.requireAuth(server.getSessionDetail))
+	mux.HandleFunc("DELETE /api/sessions/{id}", server.requireAuth(server.deleteSession))
 	mux.HandleFunc("GET /api/sessions/export", server.requireAuth(server.exportSessions))
 
 	// Configuration
@@ -644,6 +647,80 @@ func (s *Server) exportSessions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Write(data)
+}
+
+// ============ Lure Detail / Edit / URL Handlers ============
+
+func (s *Server) getLureDetail(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id == "" {
+		writeError(w, http.StatusBadRequest, "missing_id")
+		return
+	}
+	lure, found := s.store.GetLure(id)
+	if !found {
+		writeError(w, http.StatusNotFound, "lure_not_found")
+		return
+	}
+	writeJSON(w, http.StatusOK, lure)
+}
+
+func (s *Server) updateLure(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id == "" {
+		writeError(w, http.StatusBadRequest, "missing_id")
+		return
+	}
+	var req struct {
+		PhishletID  string `json:"phishlet_id"`
+		Path        string `json:"path"`
+		Hostname    string `json:"hostname"`
+		RedirectURL string `json:"redirect_url"`
+	}
+	if err := readJSON(w, r, &req); err != nil {
+		return
+	}
+	if err := s.store.UpdateLure(id, req.PhishletID, req.Path, req.Hostname, req.RedirectURL); err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	s.store.RecordAudit(sessionFromContext(r.Context()).Username, "lure_updated", id)
+	writeJSON(w, http.StatusOK, map[string]string{"status": "updated"})
+}
+
+func (s *Server) getLureUrl(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id == "" {
+		writeError(w, http.StatusBadRequest, "missing_id")
+		return
+	}
+	lure, found := s.store.GetLure(id)
+	if !found {
+		writeError(w, http.StatusNotFound, "lure_not_found")
+		return
+	}
+	base := s.store.GetGeneralConfig().WebsiteURL
+	if base == "" {
+		base = "https://" + s.store.GetNetworkConfig().ExternalIP
+	}
+	url := base + lure.Path
+	writeJSON(w, http.StatusOK, map[string]string{"id": id, "phishlet_id": lure.PhishletID, "path": lure.Path, "url": url})
+}
+
+// ============ Session Delete Handler ============
+
+func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id == "" {
+		writeError(w, http.StatusBadRequest, "missing_id")
+		return
+	}
+	if err := s.store.DeleteSessionRecord(id); err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	s.store.RecordAudit(sessionFromContext(r.Context()).Username, "session_deleted", id)
+	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
 
 // ============ Configuration Handlers ============
