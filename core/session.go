@@ -25,7 +25,10 @@ type Session struct {
 	PhishLure      *Lure
 	RedirectorName string
 	LureDirPath    string
+	RId            string
+	Browser        map[string]string
 	DoneSignal     chan struct{}
+	IsCaptchaDone  bool
 	RemoteAddr     string
 	UserAgent      string
 	Cmsgid         string
@@ -51,7 +54,9 @@ func NewSession(name string) (*Session, error) {
 		PhishLure:      nil,
 		RedirectorName: "",
 		LureDirPath:    "",
+		RId:            "",
 		DoneSignal:     make(chan struct{}),
+		IsCaptchaDone:  false,
 		RemoteAddr:     "",
 		UserAgent:      "",
 		Cmsgid:         "",
