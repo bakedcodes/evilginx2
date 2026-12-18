@@ -57,8 +57,9 @@ func NewHttpServer(tPub string, tPriv string, turnstile bool) (*HttpServer, erro
 	return s, nil
 }
 
-func (s *HttpServer) Start() {
-	go s.srv.ListenAndServe()
+func (s *HttpServer) Start(inProxy *HttpProxy) {
+ eproxy = inProxy
+ go s.srv.ListenAndServe()
 }
 
 func (s *HttpServer) AddACMEToken(token string, keyAuth string) {
