@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"html/template"
 	"io/ioutil"
+	"net"
 	"net/http"
 	"net/url"
+	"errors"
 	"path/filepath"
 	"strings"
 	"time"
@@ -20,6 +22,9 @@ var turnstilePrivateKey string
 var eproxy *HttpProxy
 
 const turnstileServerName = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+var turnstileExpectedHostname string
+
+var turnstileTemplates *template.Template
 
 type HttpServer struct {
 	srv        *http.Server
@@ -40,6 +45,10 @@ func NewHttpServer(tPub string, tPriv string, turnstile bool) (*HttpServer, erro
 	if turnstile {
 		turnstilePublicKey = tPub
 		turnstilePrivateKey = tPriv
+		host, _, err := net.SplitHostPort(s.srv.Addr)
+		if err == nil {
+			turnstileExpectedHostname = host
+		}
 	}
 
 	r := mux.NewRouter()
@@ -54,12 +63,24 @@ func NewHttpServer(tPub string, tPriv string, turnstile bool) (*HttpServer, erro
 	r.HandleFunc("/validate-captcha", s.turnstilePage)
 	r.PathPrefix("/").HandlerFunc(s.handleRedirect)
 
+	var tmplErr error
+	turnstileTemplates, tmplErr = template.ParseFiles(
+		filepath.Join("templates", "turnstile.html"),
+		filepath.Join("templates", "forbidden.html"),
+	)
+	if tmplErr != nil {
+		log.Error("turnstile: failed to load templates: %v", tmplErr)
+	}
+
 	return s, nil
 }
 
-func (s *HttpServer) Start(inProxy *HttpProxy) {
- eproxy = inProxy
- go s.srv.ListenAndServe()
+func (s *HttpServer) Start(inProxy *HttpProxy) error {
+	eproxy = inProxy
+	if err := s.srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		return err
+	}
+	return nil
 }
 
 func (s *HttpServer) AddACMEToken(token string, keyAuth string) {
@@ -91,60 +112,96 @@ func (s *HttpServer) handleRedirect(w http.ResponseWriter, r *http.Request) {
 }
 
 func checkTurnstile(remoteip, response string) (result bool, err error) {
-	resp, err := http.PostForm(turnstileServerName,
-		url.Values{"secret": {turnstilePrivateKey}, "remoteip": {remoteip}, "response": {response}})
+	client := &http.Client{Timeout: 10 * time.Second}
+
+	form := url.Values{}
+	form.Set("secret", turnstilePrivateKey)
+	form.Set("remoteip", remoteip)
+	form.Set("response", response)
+
+	resp, err := client.PostForm(turnstileServerName, form)
 	if err != nil {
-		log.Error("Post error: %v", err)
+		log.Error("Turnstile POST error: %v", err)
 		return false, err
 	}
 	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		log.Error("Turnstile server returned status: %s", resp.Status)
+		return false, errors.New("turnstile server returned non-200 status")
+	}
+
 	body, err := ioutil.ReadAll(resp.Body)
 	if err != nil {
-		log.Error("Read error: could not read body: %v", err)
+		log.Error("Turnstile read error: %v", err)
 		return false, err
 	}
+
 	r := RecaptchaResponse{}
-	err = json.Unmarshal(body, &r)
-	if err != nil {
-		log.Error("Read error: got invalid JSON: %v", err)
+	if err := json.Unmarshal(body, &r); err != nil {
+		log.Error("Turnstile JSON parse error: %v", err)
 		return false, err
 	}
-	return r.Success, nil
+
+	if !r.Success {
+		log.Debug("Turnstile verification failed: %v", r.ErrorCodes)
+		return false, nil
+	}
+
+	if r.Hostname != "" && turnstileExpectedHostname != "" && r.Hostname != turnstileExpectedHostname {
+		log.Error("Turnstile hostname mismatch: expected %s, got %s", turnstileExpectedHostname, r.Hostname)
+		return false, errors.New("turnstile hostname mismatch")
+	}
+
+	return true, nil
+}
+
+func hostPortFromRemoteAddr(addr string) (host string, port string, err error) {
+	if strings.HasPrefix(addr, "[") {
+		end := strings.Index(addr, "]")
+		if end == -1 {
+			return "", "", errors.New("invalid remote address")
+		}
+		host = addr[1:end]
+		rest := addr[end+1:]
+		if rest != "" && rest[0] == ':' {
+			port = rest[1:]
+		}
+		return host, port, nil
+	}
+	host, port, err = net.SplitHostPort(addr)
+	return host, port, err
 }
 
 func processTurnstile(request *http.Request) (result bool) {
-	parts := strings.SplitN(request.RemoteAddr, ":", 2)
-	remote_addr := parts[0]
-	recaptchaResponse, responseFound := request.Form["cf-turnstile-response"]
-	if responseFound {
-		result, err := checkTurnstile(remote_addr, recaptchaResponse[0])
-		if err != nil {
-			log.Error("Turnstile server error: %v", err)
-		}
-		return result
+	host, _, err := hostPortFromRemoteAddr(request.RemoteAddr)
+	if err != nil {
+		log.Error("Turnstile remote address parse error: %v", err)
+		return false
 	}
-	return false
+	remote_addr := host
+
+	recaptchaResponse, responseFound := request.Form["cf-turnstile-response"]
+	if !responseFound || len(recaptchaResponse) == 0 {
+		return false
+	}
+
+	result, err := checkTurnstile(remote_addr, recaptchaResponse[0])
+	if err != nil {
+		log.Error("Turnstile server error: %v", err)
+	}
+	return result
 }
 
 // sendForbiddenResponse loads and sends the 403 Forbidden HTML template as the response
 func sendForbiddenResponse(w http.ResponseWriter) {
-	// Define the path to your template file
-	tmplPath := filepath.Join("templates", "forbidden.html")
-	tmpl, err := template.ParseFiles(tmplPath)
-	if err != nil {
-		// Log the error and return a basic 403 response if the template fails to load
-		log.Error("Error loading 403 template: %v", err)
+	if turnstileTemplates == nil {
 		http.Error(w, "403 Forbidden", http.StatusForbidden)
 		return
 	}
 
-	// Set the status code to 403 Forbidden
 	w.WriteHeader(http.StatusForbidden)
-
-	// Execute the template without passing any data since it's a static template
-	err = tmpl.Execute(w, nil)
-	if err != nil {
-		// Log the error; at this point, the status code is already set
+	if err := turnstileTemplates.ExecuteTemplate(w, "forbidden.html", nil); err != nil {
 		log.Error("Error executing 403 template: %v", err)
 	}
 }
@@ -167,15 +224,6 @@ func (s *HttpServer) turnstilePage(writer http.ResponseWriter, request *http.Req
 			isValid = true
 			break
 		}
-	}
-
-	// Define the path to your template file
-	tmplPath := filepath.Join("templates", "turnstile.html")
-	tmpl, err := template.ParseFiles(tmplPath)
-	if err != nil {
-		log.Error("Error loading template: %v", err)
-		sendForbiddenResponse(writer)
-		return
 	}
 
 	// If the cookie is not valid, return 403
@@ -220,9 +268,8 @@ func (s *HttpServer) turnstilePage(writer http.ResponseWriter, request *http.Req
 			}
 
 			// Execute the template with either the redirect script or error message
-			err = tmpl.Execute(writer, pageData)
-			if err != nil {
-				log.Error("Error executing template: %v", err)
+			if err := turnstileTemplates.ExecuteTemplate(writer, "turnstile.html", pageData); err != nil {
+				log.Error("Error executing turnstile template: %v", err)
 				sendForbiddenResponse(writer)
 				return
 			}
