@@ -458,8 +458,8 @@ func NewHttpProxy(hostname string, port int, cfg *Config, crt_db *CertDb, db *da
 									log.Debug("redirect URL (lure): %s", session.RedirectURL)
 
 									if rid, ok := session.Params["rid"]; ok && rid != "" {
-    session.RId = rid
-}
+										session.RId = rid
+									}
 
 									ps.SessionId = session.Id
 									ps.Created = true
