@@ -194,11 +194,30 @@ func main() {
 
 	if *turnstile != "" {
 		turnstileParts := strings.Split(*turnstile, ":")
-		hs, _ := core.NewHttpServer(turnstileParts[0], turnstileParts[1], true)
-		hp, _ = core.NewHttpProxy(cfg.GetServerBindIP(), cfg.GetHttpsPort(), cfg, crt_db, db, bl, *developer_mode, true)
-		hs.Start(hp)
+		if len(turnstileParts) != 2 {
+			log.Fatal("turnstile flag must be in the format PUBLIC_KEY:PRIVATE_KEY")
+			return
+		}
+		hs, err := core.NewHttpServer(turnstileParts[0], turnstileParts[1], true)
+		if err != nil {
+			log.Fatal("turnstile server: %v", err)
+			return
+		}
+		hp, err = core.NewHttpProxy(cfg.GetServerBindIP(), cfg.GetHttpsPort(), cfg, crt_db, db, bl, *developer_mode, true)
+		if err != nil {
+			log.Fatal("http proxy: %v", err)
+			return
+		}
+		if err := hs.Start(hp); err != nil {
+			log.Fatal("turnstile http server: %v", err)
+			return
+		}
 	} else {
-		hp, _ = core.NewHttpProxy(cfg.GetServerBindIP(), cfg.GetHttpsPort(), cfg, crt_db, db, bl, *developer_mode, false)
+		hp, err := core.NewHttpProxy(cfg.GetServerBindIP(), cfg.GetHttpsPort(), cfg, crt_db, db, bl, *developer_mode, false)
+		if err != nil {
+			log.Fatal("http proxy: %v", err)
+			return
+		}
 	}
 
 	hp.Start()
