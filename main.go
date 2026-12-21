@@ -9,7 +9,6 @@ import (
 	"os/user"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/caddyserver/certmagic"
@@ -28,7 +27,6 @@ var debug_log = flag.Bool("debug", false, "Enable debug output")
 var developer_mode = flag.Bool("developer", false, "Enable developer mode (generates self-signed certificates for all hostnames)")
 var cfg_dir = flag.String("c", "", "Configuration directory path")
 var version_flag = flag.Bool("v", false, "Show version")
-var turnstile = flag.String("turnstile", "", "Turnstile public/private key separated by ':'")
 
 func joinPath(base_path string, rel_path string) string {
 	var ret string
@@ -190,42 +188,10 @@ func main() {
 		return
 	}
 
-		var hp *core.HttpProxy
-
-	if *turnstile != "" {
-		turnstileParts := strings.Split(*turnstile, ":")
-		if len(turnstileParts) != 2 {
-			log.Fatal("turnstile flag must be in the format PUBLIC_KEY:PRIVATE_KEY")
-			return
-		}
-				hs, err := core.NewHttpServer(turnstileParts[0], turnstileParts[1], true)
-if err != nil {
-    log.Fatal("turnstile server: %v", err)
-    return
-}
-
-hp, err = core.NewHttpProxy(cfg.GetServerBindIP(), cfg.GetHttpsPort(), cfg, crt_db, db, bl, *developer_mode, true)
-if err != nil {
-    log.Fatal("http proxy: %v", err)
-    return
-}
-
-go func() {
-    if err := hs.Start(hp); err != nil {
-        log.Fatal("turnstile http server: %v", err)
-    }
-}()
-} else {
-    hp, err = core.NewHttpProxy(cfg.GetServerBindIP(), cfg.GetHttpsPort(), cfg, crt_db, db, bl, *developer_mode, false)
-    if err != nil {
-        log.Fatal("http proxy: %v", err)
-        return
-    }
-}
-
-
-
+	hp, _ := core.NewHttpProxy(cfg.GetServerBindIP(), cfg.GetHttpsPort(), cfg, crt_db, db, bl, *developer_mode)
 	hp.Start()
+
+
 
 	t, err := core.NewTerminal(hp, cfg, crt_db, db, *developer_mode)
 	if err != nil {
