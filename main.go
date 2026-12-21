@@ -190,7 +190,7 @@ func main() {
 		return
 	}
 
-	var hp *core.HttpProxy
+		var hp *core.HttpProxy
 
 	if *turnstile != "" {
 		turnstileParts := strings.Split(*turnstile, ":")
@@ -222,6 +222,7 @@ func main() {
 			return
 		}
 	}
+
 
 	hp.Start()
 
