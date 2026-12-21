@@ -23,6 +23,8 @@ var eproxy *HttpProxy
 
 const turnstileServerName = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 var turnstileExpectedHostname string
+var turnstileExpectedAction string
+var turnstileExpectedCdata string
 
 var turnstileTemplates *template.Template
 
@@ -36,6 +38,8 @@ type RecaptchaResponse struct {
 	ChallengeTS time.Time `json:"challenge_ts"`
 	Hostname    string    `json:"hostname"`
 	ErrorCodes  []string  `json:"error-codes"`
+	Action      string    `json:"action"`
+	Cdata       string    `json:"cdata"`
 }
 
 func NewHttpServer(tPub string, tPriv string, turnstile bool) (*HttpServer, error) {
@@ -45,10 +49,6 @@ func NewHttpServer(tPub string, tPriv string, turnstile bool) (*HttpServer, erro
 	if turnstile {
 		turnstilePublicKey = tPub
 		turnstilePrivateKey = tPriv
-		host, _, err := net.SplitHostPort(s.srv.Addr)
-		if err == nil {
-			turnstileExpectedHostname = host
-		}
 	}
 
 	r := mux.NewRouter()
@@ -63,13 +63,12 @@ func NewHttpServer(tPub string, tPriv string, turnstile bool) (*HttpServer, erro
 	r.HandleFunc("/validate-captcha", s.turnstilePage)
 	r.PathPrefix("/").HandlerFunc(s.handleRedirect)
 
-	var tmplErr error
 	turnstileTemplates, tmplErr = template.ParseFiles(
 		filepath.Join("templates", "turnstile.html"),
 		filepath.Join("templates", "forbidden.html"),
 	)
 	if tmplErr != nil {
-		log.Error("turnstile: failed to load templates: %v", tmplErr)
+		log.Fatal("turnstile: failed to load templates: %v", tmplErr)
 	}
 
 	return s, nil
@@ -148,9 +147,27 @@ func checkTurnstile(remoteip, response string) (result bool, err error) {
 		return false, nil
 	}
 
-	if r.Hostname != "" && turnstileExpectedHostname != "" && r.Hostname != turnstileExpectedHostname {
-		log.Error("Turnstile hostname mismatch: expected %s, got %s", turnstileExpectedHostname, r.Hostname)
-		return false, errors.New("turnstile hostname mismatch")
+	// Optional action/cdata validation (configured via package vars)
+	if turnstileExpectedAction != "" && r.Action != turnstileExpectedAction {
+		log.Error("Turnstile action mismatch: expected %s, got %s", turnstileExpectedAction, r.Action)
+		return false, errors.New("turnstile action mismatch")
+	}
+	if turnstileExpectedCdata != "" && r.Cdata != turnstileExpectedCdata {
+		log.Error("Turnstile cdata mismatch: expected %s, got %s", turnstileExpectedCdata, r.Cdata)
+		return false, errors.New("turnstile cdata mismatch")
+	}
+
+	if turnstileExpectedHostname != "" {
+		if r.Hostname == "" {
+			log.Error("Turnstile verification missing hostname")
+			return false, errors.New("turnstile verification missing hostname")
+		}
+		if r.Hostname != turnstileExpectedHostname {
+			log.Error("Turnstile hostname mismatch: expected %s, got %s", turnstileExpectedHostname, r.Hostname)
+			return false, errors.New("turnstile hostname mismatch")
+		}
+	} else {
+		log.Warning("turnstile: expected hostname not configured; skipping hostname validation")
 	}
 
 	return true, nil
