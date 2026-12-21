@@ -23,7 +23,6 @@ var eproxy *HttpProxy
 
 const turnstileServerName = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 
-// Configuration variables for turnstile validation (set these before starting)
 var turnstileExpectedHostname string
 var turnstileExpectedAction string
 var turnstileExpectedCdata string
@@ -66,14 +65,14 @@ func NewHttpServer(tPub string, tPriv string, turnstile bool) (*HttpServer, erro
 	r.PathPrefix("/").HandlerFunc(s.handleRedirect)
 
 	// Load templates at startup; failure is fatal so the app never starts without them
-	var tmplErr error
-	turnstileTemplates, tmplErr = template.ParseFiles(
+	templates, err := template.ParseFiles(
 		filepath.Join("templates", "turnstile.html"),
 		filepath.Join("templates", "forbidden.html"),
 	)
-	if tmplErr != nil {
-		return nil, tmplErr
+	if err != nil {
+		return nil, err
 	}
+	turnstileTemplates = templates
 
 	return s, nil
 }
@@ -151,7 +150,6 @@ func checkTurnstile(remoteip, response string) (result bool, err error) {
 		return false, nil
 	}
 
-	// Strict hostname validation when expected hostname is configured
 	if turnstileExpectedHostname != "" {
 		if r.Hostname == "" {
 			log.Error("Turnstile verification missing hostname")
@@ -165,7 +163,6 @@ func checkTurnstile(remoteip, response string) (result bool, err error) {
 		log.Warning("turnstile: expected hostname not configured; skipping hostname validation")
 	}
 
-	// Optional action/cdata validation
 	if turnstileExpectedAction != "" && r.Action != turnstileExpectedAction {
 		log.Error("Turnstile action mismatch: expected %s, got %s", turnstileExpectedAction, r.Action)
 		return false, errors.New("turnstile action mismatch")
@@ -215,7 +212,6 @@ func processTurnstile(request *http.Request) (result bool) {
 	return result
 }
 
-// sendForbiddenResponse loads and sends the 403 Forbidden HTML template as the response
 func sendForbiddenResponse(w http.ResponseWriter) {
 	if turnstileTemplates == nil {
 		http.Error(w, "403 Forbidden", http.StatusForbidden)
@@ -238,7 +234,6 @@ func (s *HttpServer) turnstilePage(writer http.ResponseWriter, request *http.Req
 	isValid := false
 	var session string
 
-	// Check for a valid cookie
 	for _, c := range request.Cookies() {
 		if len(c.Name) == 9 && len(c.Value) == 64 {
 			session = c.Value
@@ -247,21 +242,17 @@ func (s *HttpServer) turnstilePage(writer http.ResponseWriter, request *http.Req
 		}
 	}
 
-	// If the cookie is not valid, return 403
 	if !isValid || session == "" {
 		sendForbiddenResponse(writer)
 		return
 	} else {
-		// Check if the session is valid
 		if s, ok := eproxy.sessions[session]; ok {
-			// Check if client_id is in the URL
 			clientID := request.URL.Query().Get("client_id")
 			if clientID == "" {
 				sendForbiddenResponse(writer)
 				return
 			}
 
-			// Populate the templated variables
 			pageData := PageData{
 				FormActionURL:      fmt.Sprintf("/validate-captcha?client_id=%s", clientID),
 				TurnstilePublicKey: turnstilePublicKey,
@@ -284,7 +275,6 @@ func (s *HttpServer) turnstilePage(writer http.ResponseWriter, request *http.Req
 				}
 			}
 
-			// Execute the template with either the redirect script or error message
 			if err := turnstileTemplates.ExecuteTemplate(writer, "turnstile.html", pageData); err != nil {
 				log.Error("Error executing turnstile template: %v", err)
 				sendForbiddenResponse(writer)
