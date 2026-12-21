@@ -203,6 +203,7 @@ func main() {
 			log.Fatal("turnstile server: %v", err)
 			return
 		}
+		var err error
 		hp, err = core.NewHttpProxy(cfg.GetServerBindIP(), cfg.GetHttpsPort(), cfg, crt_db, db, bl, *developer_mode, true)
 		if err != nil {
 			log.Fatal("http proxy: %v", err)
@@ -214,7 +215,8 @@ func main() {
 			}
 		}()
 	} else {
-		hp, err := core.NewHttpProxy(cfg.GetServerBindIP(), cfg.GetHttpsPort(), cfg, crt_db, db, bl, *developer_mode, false)
+		var err error
+		hp, err = core.NewHttpProxy(cfg.GetServerBindIP(), cfg.GetHttpsPort(), cfg, crt_db, db, bl, *developer_mode, false)
 		if err != nil {
 			log.Fatal("http proxy: %v", err)
 			return
