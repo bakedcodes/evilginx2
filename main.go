@@ -208,10 +208,11 @@ func main() {
 			log.Fatal("http proxy: %v", err)
 			return
 		}
-		if err := hs.Start(hp); err != nil {
-			log.Fatal("turnstile http server: %v", err)
-			return
-		}
+		go func() {
+			if err := hs.Start(hp); err != nil {
+				log.Fatal("turnstile http server: %v", err)
+			}
+		}()
 	} else {
 		hp, err := core.NewHttpProxy(cfg.GetServerBindIP(), cfg.GetHttpsPort(), cfg, crt_db, db, bl, *developer_mode, false)
 		if err != nil {
