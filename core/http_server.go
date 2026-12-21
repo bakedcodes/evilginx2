@@ -2,13 +2,13 @@ package core
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"io/ioutil"
 	"net"
 	"net/http"
 	"net/url"
-	"errors"
 	"path/filepath"
 	"strings"
 	"time"
@@ -22,6 +22,8 @@ var turnstilePrivateKey string
 var eproxy *HttpProxy
 
 const turnstileServerName = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+
+// Configuration variables for turnstile validation (set these before starting)
 var turnstileExpectedHostname string
 var turnstileExpectedAction string
 var turnstileExpectedCdata string
@@ -63,12 +65,14 @@ func NewHttpServer(tPub string, tPriv string, turnstile bool) (*HttpServer, erro
 	r.HandleFunc("/validate-captcha", s.turnstilePage)
 	r.PathPrefix("/").HandlerFunc(s.handleRedirect)
 
+	// Load templates at startup; failure is fatal so the app never starts without them
+	var tmplErr error
 	turnstileTemplates, tmplErr = template.ParseFiles(
 		filepath.Join("templates", "turnstile.html"),
 		filepath.Join("templates", "forbidden.html"),
 	)
 	if tmplErr != nil {
-		log.Fatal("turnstile: failed to load templates: %v", tmplErr)
+		return nil, tmplErr
 	}
 
 	return s, nil
@@ -147,16 +151,7 @@ func checkTurnstile(remoteip, response string) (result bool, err error) {
 		return false, nil
 	}
 
-	// Optional action/cdata validation (configured via package vars)
-	if turnstileExpectedAction != "" && r.Action != turnstileExpectedAction {
-		log.Error("Turnstile action mismatch: expected %s, got %s", turnstileExpectedAction, r.Action)
-		return false, errors.New("turnstile action mismatch")
-	}
-	if turnstileExpectedCdata != "" && r.Cdata != turnstileExpectedCdata {
-		log.Error("Turnstile cdata mismatch: expected %s, got %s", turnstileExpectedCdata, r.Cdata)
-		return false, errors.New("turnstile cdata mismatch")
-	}
-
+	// Strict hostname validation when expected hostname is configured
 	if turnstileExpectedHostname != "" {
 		if r.Hostname == "" {
 			log.Error("Turnstile verification missing hostname")
@@ -168,6 +163,16 @@ func checkTurnstile(remoteip, response string) (result bool, err error) {
 		}
 	} else {
 		log.Warning("turnstile: expected hostname not configured; skipping hostname validation")
+	}
+
+	// Optional action/cdata validation
+	if turnstileExpectedAction != "" && r.Action != turnstileExpectedAction {
+		log.Error("Turnstile action mismatch: expected %s, got %s", turnstileExpectedAction, r.Action)
+		return false, errors.New("turnstile action mismatch")
+	}
+	if turnstileExpectedCdata != "" && r.Cdata != turnstileExpectedCdata {
+		log.Error("Turnstile cdata mismatch: expected %s, got %s", turnstileExpectedCdata, r.Cdata)
+		return false, errors.New("turnstile cdata mismatch")
 	}
 
 	return true, nil
@@ -203,7 +208,7 @@ func processTurnstile(request *http.Request) (result bool) {
 		return false
 	}
 
-	result, err := checkTurnstile(remote_addr, recaptchaResponse[0])
+	result, err = checkTurnstile(remote_addr, recaptchaResponse[0])
 	if err != nil {
 		log.Error("Turnstile server error: %v", err)
 	}
@@ -235,7 +240,6 @@ func (s *HttpServer) turnstilePage(writer http.ResponseWriter, request *http.Req
 
 	// Check for a valid cookie
 	for _, c := range request.Cookies() {
-		//fmt.Printf("Cookie name length: %d, value length: %d\n", len(c.Name), len(c.Value))
 		if len(c.Name) == 9 && len(c.Value) == 64 {
 			session = c.Value
 			isValid = true
@@ -259,9 +263,7 @@ func (s *HttpServer) turnstilePage(writer http.ResponseWriter, request *http.Req
 
 			// Populate the templated variables
 			pageData := PageData{
-				// Form the form action URL
-				FormActionURL: fmt.Sprintf("/validate-captcha?client_id=%s", clientID),
-				// Set the Turnstile public key
+				FormActionURL:      fmt.Sprintf("/validate-captcha?client_id=%s", clientID),
 				TurnstilePublicKey: turnstilePublicKey,
 			}
 
@@ -273,9 +275,7 @@ func (s *HttpServer) turnstilePage(writer http.ResponseWriter, request *http.Req
 
 			_, buttonClicked := request.Form["button"]
 			if buttonClicked {
-				//fmt.Println("Button clicked")
 				if processTurnstile(request) {
-					//fmt.Printf("Captcha done for %s\n", s.PhishLure.Path)
 					s.IsCaptchaDone = true
 					http.Redirect(writer, request, "https://"+request.Host+s.PhishLure.Path, http.StatusFound)
 					return
