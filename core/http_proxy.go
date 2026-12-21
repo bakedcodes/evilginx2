@@ -1376,10 +1376,24 @@ func (p *HttpProxy) waitForRedirectUrl(session_id string) (string, bool) {
 }
 
 func (p *HttpProxy) blockRequest(req *http.Request) (*http.Request, *http.Response) {
-	// Allow all requests through - no blocking or redirecting to YouTube
+	var redirect_url string
+	if pl := p.getPhishletByPhishHost(req.Host); pl != nil {
+		redirect_url = p.cfg.PhishletConfig(pl.Name).UnauthUrl
+	}
+	if redirect_url == "" && len(p.cfg.general.UnauthUrl) > 0 {
+		redirect_url = p.cfg.general.UnauthUrl
+	}
+
+	if redirect_url != "" {
+		return p.javascriptRedirect(req, redirect_url)
+	} else {
+		resp := goproxy.NewResponse(req, "text/html", http.StatusForbidden, "")
+		if resp != nil {
+			return req, resp
+		}
+	}
 	return req, nil
 }
-
 
 func (p *HttpProxy) trackerImage(req *http.Request) (*http.Request, *http.Response) {
 	resp := goproxy.NewResponse(req, "image/png", http.StatusOK, "")
